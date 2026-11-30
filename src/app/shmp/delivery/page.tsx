@@ -1,30 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getCompanies } from "@/lib/api";
 import { shmpDeliveries } from "@/lib/shmp-api";
+import {
+  peekDeliveryListMemory,
+  readDeliveryListSession,
+  saveDeliveryList,
+  type DeliveryListLine,
+  type DeliveryListTrip,
+} from "@/lib/shmp-delivery-cache";
 import { orderStoreName } from "@/lib/shmp-orders";
 import { formatProductionLogDate } from "@/lib/shmp-production";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 
-type DeliveryLine = {
-  qty?: number;
-  product?: { itemName?: string; itemRef?: string } | string | null;
-};
+const useIsoLayoutEffect =
+  typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-type DeliveryTrip = {
-  _id?: string;
-  deliveryDate?: string;
-  vehicleNumber?: number;
-  remarks?: string;
-  vehicle?: { value?: number | string } | string | null;
-  tempOrder?: { _id?: string; tempOrderInvoiceNo?: string } | string | null;
-  store?: unknown;
-  lines?: DeliveryLine[];
-};
-
-function vehicleLabel(trip: DeliveryTrip) {
+function vehicleLabel(trip: DeliveryListTrip) {
   const vehicle = trip.vehicle;
   if (vehicle && typeof vehicle === "object" && vehicle.value != null && vehicle.value !== "") {
     return `#${vehicle.value}`;
@@ -35,7 +29,7 @@ function vehicleLabel(trip: DeliveryTrip) {
   return "Vehicle not recorded";
 }
 
-function invoiceOf(trip: DeliveryTrip) {
+function invoiceOf(trip: DeliveryListTrip) {
   const order = trip.tempOrder;
   if (order && typeof order === "object") {
     return order.tempOrderInvoiceNo || "Order";
@@ -43,13 +37,13 @@ function invoiceOf(trip: DeliveryTrip) {
   return "Order";
 }
 
-function orderIdOf(trip: DeliveryTrip) {
+function orderIdOf(trip: DeliveryListTrip) {
   const order = trip.tempOrder;
   if (order && typeof order === "object" && order._id) return String(order._id);
   return "";
 }
 
-function lineName(line: DeliveryLine) {
+function lineName(line: DeliveryListLine) {
   const product = line.product;
   if (product && typeof product === "object") {
     return product.itemName || product.itemRef || "Item";
@@ -58,29 +52,47 @@ function lineName(line: DeliveryLine) {
 }
 
 export default function ShmpDeliveryPage() {
-  const [trips, setTrips] = useState<DeliveryTrip[]>([]);
+  const [trips, setTrips] = useState<DeliveryListTrip[]>(
+    () => peekDeliveryListMemory() ?? [],
+  );
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => peekDeliveryListMemory() === null);
+  const [refreshing, setRefreshing] = useState(false);
+  const requestId = useRef(0);
 
-  async function refresh() {
-    setLoading(true);
+  async function refresh(background = false) {
+    const id = ++requestId.current;
+    if (!background) setLoading(true);
+    setRefreshing(true);
     try {
       const companies = await getCompanies();
       const companyId = resolveSalesCompanyByKey("shmp", companies)?.id || "";
       const data = await shmpDeliveries(
         companyId ? { companyId } : undefined,
       );
-      setTrips(Array.isArray(data) ? (data as DeliveryTrip[]) : []);
+      if (id !== requestId.current) return;
+      setTrips(saveDeliveryList(Array.isArray(data) ? data : []));
       setError(null);
     } catch (err) {
+      if (id !== requestId.current) return;
       setError(err instanceof Error ? err.message : "Failed to load deliveries");
     } finally {
+      if (id !== requestId.current) return;
       setLoading(false);
+      setRefreshing(false);
     }
   }
 
-  useEffect(() => {
-    void refresh();
+  useIsoLayoutEffect(() => {
+    const memory = peekDeliveryListMemory();
+    const stored = memory ?? readDeliveryListSession();
+    if (memory === null && stored) {
+      setTrips(stored);
+      setLoading(false);
+    }
+    void refresh(stored !== null);
+    // Cached trips paint immediately; this refresh only replaces them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -95,10 +107,10 @@ export default function ShmpDeliveryPage() {
         </div>
         <button
           type="button"
-          onClick={() => void refresh()}
+          onClick={() => void refresh(!loading)}
           className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium"
         >
-          Refresh
+          {refreshing ? "Refreshing…" : "Refresh"}
         </button>
       </div>
 

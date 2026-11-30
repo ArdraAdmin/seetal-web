@@ -62,6 +62,26 @@ export function isOrderCancelled(status?: string | null) {
   return String(status || "").trim().toLowerCase() === "cancelled";
 }
 
+/** Pending-status orders first. Other orders keep the order they arrived in. */
+export function sortOrdersPendingFirst<T extends { status?: string | null }>(
+  orders: T[],
+): T[] {
+  return orders
+    .map((order, index) => ({ order, index }))
+    .sort((a, b) => {
+      const rank = orderStatusRank(a.order.status) - orderStatusRank(b.order.status);
+      if (rank !== 0) return rank;
+      return a.index - b.index;
+    })
+    .map((row) => row.order);
+}
+
+function orderStatusRank(status?: string | null) {
+  const value = String(status || "").trim().toLowerCase();
+  if (!value || value === "pending") return 0;
+  return 1;
+}
+
 export function orderStoreName(store: unknown) {
   if (!store) return "";
   if (typeof store === "string") return "";

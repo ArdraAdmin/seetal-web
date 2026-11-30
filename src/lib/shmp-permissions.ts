@@ -50,6 +50,13 @@ export type ShmpGrantMap = {
   orders?: { fields: Record<string, boolean>; edit: boolean };
   "drivers-vehicles"?: FleetGrant;
   "my-company"?: CompanyDocumentGrant;
+  rm?: RmGrant;
+};
+
+export type RmGrant = {
+  view: boolean;
+  stockIn: boolean;
+  stockOut: boolean;
 };
 
 export type FleetGrant = {
@@ -277,6 +284,7 @@ export const SHMP_GRANULAR_MODULES = [
   "orders",
   "drivers-vehicles",
   "my-company",
+  "rm",
 ] as const;
 
 export type ShmpAccessLike = {
@@ -386,11 +394,14 @@ export function shmpActionOn(
         uploadImages?: boolean;
         logs?: boolean;
         editExisting?: boolean;
+        view?: boolean;
+        stockIn?: boolean;
+        stockOut?: boolean;
         fines?: Crud;
         attendance?: Crud;
       }
     | undefined;
-  if (moduleId === "drivers-vehicles" && !grant) return true;
+  if ((moduleId === "drivers-vehicles" || moduleId === "rm") && !grant) return true;
   if (!grant) return false;
   if (action.startsWith("fines.")) return crudOn(grant.fines, action.slice(6));
   if (action.startsWith("attendance.")) return crudOn(grant.attendance, action.slice(11));
@@ -403,6 +414,10 @@ export function shmpActionOn(
   if (moduleId === "stores" && action === "block") return grant.block === true;
   if (moduleId === "catalog" && action === "uploadImages") return grant.uploadImages === true;
   if (moduleId === "production" && action === "logs") return grant.logs === true;
+  if (moduleId === "rm" && (action === "view" || action === "read")) return grant.view === true;
+  if (moduleId === "rm" && action === "stockIn") return grant.stockIn === true;
+  if (moduleId === "rm" && action === "stockOut") return grant.stockOut === true;
+  if (moduleId === "rm") return false;
   if (moduleId === "attendance" && action === "editExisting") return grant.editExisting === true;
   if (moduleId === "dashboard" && action === "read") return true;
   if (moduleId === "production" && action === "read") return true;
@@ -510,6 +525,7 @@ export function grantWhenEnabled(moduleId: string): ShmpGrantMap[keyof ShmpGrant
   }
   if (moduleId === "drivers-vehicles") return newFleetGrant();
   if (moduleId === "my-company") return freshCompanyDocumentGrant();
+  if (moduleId === "rm") return freshRmGrant();
   if (moduleId === "production") {
     return {
       orders: { mode: "all" },
@@ -550,6 +566,7 @@ function legacyGrant(moduleId: string, access: ShmpAccessLike) {
   }
   if (moduleId === "drivers-vehicles") return fullFleetGrant();
   if (moduleId === "my-company") return fullCompanyDocumentGrant();
+  if (moduleId === "rm") return fullRmGrant();
   if (moduleId === "production") {
     return {
       orders: { mode: "all" as const },
@@ -636,9 +653,34 @@ function withMyCompanyGrant(
   };
 }
 
+/** New RM access can see the store. Stock movements stay off until granted. */
+export function freshRmGrant(): RmGrant {
+  return { view: true, stockIn: false, stockOut: false };
+}
+
+export function fullRmGrant(): RmGrant {
+  return { view: true, stockIn: true, stockOut: true };
+}
+
+/** An enabled RM module without a saved grant still has every RM action. */
+function withRmGrant(
+  access: ShmpAccessLike | null | undefined,
+  permissions: ShmpPermissions,
+): ShmpPermissions {
+  const enabled = (access?.modules?.shmp || []).some((id) => id === "rm");
+  if (!enabled || permissions.shmp.rm) return permissions;
+  return {
+    ...permissions,
+    shmp: { ...permissions.shmp, rm: fullRmGrant() },
+  };
+}
+
 export function permissionsForEditor(access: ShmpAccessLike | null | undefined): ShmpPermissions {
   if (access?.explicit && access.permissions?.version === 1 && access.permissions.shmp) {
-    return withMyCompanyGrant(access, withDriversGrant(access, withProductionUsers(access.permissions)));
+    return withRmGrant(
+      access,
+      withMyCompanyGrant(access, withDriversGrant(access, withProductionUsers(access.permissions))),
+    );
   }
   const shmp: ShmpGrantMap = {};
   for (const moduleId of SHMP_GRANULAR_MODULES) {
@@ -800,6 +842,14 @@ export function sanitizeShmpPermissions(
   if (source["my-company"]) {
     shmp["my-company"] = cleanCompanyDocumentGrant(source["my-company"]);
   }
+  if (source.rm) {
+    const row = source.rm as { view?: unknown; stockIn?: unknown; stockOut?: unknown };
+    shmp.rm = {
+      view: row.view === true,
+      stockIn: row.stockIn === true,
+      stockOut: row.stockOut === true,
+    };
+  }
   const selling = Object.prototype.hasOwnProperty.call(body, "selling")
     ? cleanFleet((body as { selling?: unknown }).selling)
     : undefined;
@@ -918,6 +968,13 @@ export function sessionCustomAccess<T extends ShmpAccessLike>(access: T): T {
       documents: slimScope(shmp["my-company"].documents),
     };
   }
+  if (shmp.rm) {
+    next.rm = {
+      view: shmp.rm.view === true,
+      stockIn: shmp.rm.stockIn === true,
+      stockOut: shmp.rm.stockOut === true,
+    };
+  }
   copy.permissions = {
     version: 1,
     shmp: next,
@@ -979,6 +1036,30 @@ export function canEditShmpOrder(user: {
   return false;
 }
 
+type RmActor = {
+  role?: string | null;
+  customAccess?: ShmpAccessLike | null;
+} | null | undefined;
+
+/** Custom users need View RM store data. Full admins and label checkers still see it. */
+export function canViewRmStore(user: RmActor) {
+  if (user?.customAccess) return shmpActionOn(user.customAccess, "rm", "view");
+  const role = String(user?.role || "");
+  return role === "Admin" || role === "LabelChecker";
+}
+
+/** Custom users need Stock in. A full admin keeps it. */
+export function canRmStockIn(user: RmActor) {
+  if (user?.customAccess) return shmpActionOn(user.customAccess, "rm", "stockIn");
+  return String(user?.role || "") === "Admin";
+}
+
+/** Custom users need Stock out. A full admin keeps it. */
+export function canRmStockOut(user: RmActor) {
+  if (user?.customAccess) return shmpActionOn(user.customAccess, "rm", "stockOut");
+  return String(user?.role || "") === "Admin";
+}
+
 export function shmpNavVisible(
   access: ShmpAccessLike | null | undefined,
   moduleId: string,
@@ -986,6 +1067,7 @@ export function shmpNavVisible(
   if (!access) return true;
   if (!shmpModuleAllowed(access, moduleId)) return false;
   if (moduleId === "approvals") return shmpActionOn(access, moduleId, "read");
+  if (moduleId === "rm") return shmpActionOn(access, moduleId, "view");
   if (
     moduleId === "hr" ||
     moduleId === "stores" ||

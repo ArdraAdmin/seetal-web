@@ -599,6 +599,27 @@ function ModuleDetail({
       </div>
     );
   }
+  if (id === "rm" && "view" in grant && "stockIn" in grant && "stockOut" in grant) {
+    return (
+      <div>
+        <ToggleRow
+          on={grant.view}
+          label="View RM store data"
+          onClick={() => onChange({ ...grant, view: !grant.view })}
+        />
+        <ToggleRow
+          on={grant.stockIn}
+          label="Stock in"
+          onClick={() => onChange({ ...grant, stockIn: !grant.stockIn })}
+        />
+        <ToggleRow
+          on={grant.stockOut}
+          label="Stock out"
+          onClick={() => onChange({ ...grant, stockOut: !grant.stockOut })}
+        />
+      </div>
+    );
+  }
   if (id === "orders" && "edit" in grant && "fields" in grant) {
     return (
       <div className="space-y-3">

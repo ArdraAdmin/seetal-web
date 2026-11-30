@@ -10,6 +10,7 @@ import {
   orderStatusClass,
   orderStoreName,
   orderStoreUid,
+  sortOrdersPendingFirst,
   readyDeliveryLines,
 } from "./shmp-orders.ts";
 
@@ -161,6 +162,22 @@ describe("orderMatchesQuery", () => {
     assert.equal(orderMatchesQuery(order, "al ain"), true);
     assert.equal(orderMatchesQuery(order, "aa-01"), true);
     assert.equal(orderMatchesQuery(order, "missing"), false);
+  });
+});
+
+describe("sortOrdersPendingFirst", () => {
+  it("puts pending orders first and keeps the rest in place", () => {
+    const sorted = sortOrdersPendingFirst([
+      { id: "prod-a", status: "InProduction" },
+      { id: "pending-b", status: "Pending" },
+      { id: "prod-c", status: "InProduction" },
+      { id: "pending-d", status: "" },
+      { id: "ready-e", status: "Ready to deliver" },
+    ]);
+    assert.deepEqual(
+      sorted.map((order) => order.id),
+      ["pending-b", "pending-d", "prod-a", "prod-c", "ready-e"],
+    );
   });
 });
 

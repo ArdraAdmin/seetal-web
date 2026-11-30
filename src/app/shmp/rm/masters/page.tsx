@@ -14,8 +14,8 @@ import {
   TextField,
 } from "@/components/ui";
 import { getCompanies } from "@/lib/api";
-import { isAdmin } from "@/lib/auth";
 import { formatRmDate, formatRmQty } from "@/lib/rm-usage";
+import { canRmStockIn, canRmStockOut, canViewRmStore } from "@/lib/shmp-permissions";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import {
   shmpPackStock,
@@ -69,8 +69,11 @@ function movementLabel(entry: PackStockLedgerEntry) {
 }
 
 export default function RmMastersPage() {
-  const { user } = useAuth();
-  const admin = isAdmin(user);
+  const { user, loading: authLoading } = useAuth();
+  const canView = canViewRmStore(user);
+  const canStockIn = canRmStockIn(user);
+  const canStockOut = canRmStockOut(user);
+  const canMove = canStockIn || canStockOut;
   const [companyId, setCompanyId] = useState("");
   const [products, setProducts] = useState<PackStockProduct[]>([]);
   const [totals, setTotals] = useState<PackStockCounts>({
@@ -113,6 +116,11 @@ export default function RmMastersPage() {
   }
 
   useEffect(() => {
+    if (authLoading) return;
+    if (user?.customAccess && !canView) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     void (async () => {
       setLoading(true);
@@ -136,7 +144,7 @@ export default function RmMastersPage() {
     };
     // Company is resolved inside this load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [authLoading, canView, user?.customAccess]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -155,7 +163,18 @@ export default function RmMastersPage() {
     void loadLedger(productId);
   }
 
-  if (loading) return <LoadingState label="Loading stock…" />;
+  if (authLoading || loading) return <LoadingState label="Loading stock…" />;
+  if (user?.customAccess && !canView) {
+    return (
+      <div className="space-y-6">
+        <RmSectionNav />
+        <EmptyState
+          title="RM store is hidden"
+          description="This account does not have permission to view RM store data."
+        />
+      </div>
+    );
+  }
   if (error && products.length === 0) {
     return (
       <div className="space-y-6">
@@ -172,7 +191,7 @@ export default function RmMastersPage() {
         title="Masters"
         subtitle="On-hand labels, cartons, and boxes for every inventory product. A label check deducts the approved cartons, and labels and boxes at that product’s packing count per carton."
         actions={
-          admin ? (
+          canStockIn ? (
             <PrimaryButton
               type="button"
               onClick={() => setMovement({ direction: "in", productId: "" })}
@@ -244,7 +263,7 @@ export default function RmMastersPage() {
                 <th className="px-4 py-2 font-medium">Labels</th>
                 <th className="px-4 py-2 font-medium">Cartons</th>
                 <th className="px-4 py-2 font-medium">Boxes</th>
-                {admin ? <th className="px-4 py-2 font-medium">Stock</th> : null}
+                {canMove ? <th className="px-4 py-2 font-medium">Stock</th> : null}
               </tr>
             </thead>
             <tbody>
@@ -265,28 +284,32 @@ export default function RmMastersPage() {
                   <td className="px-4 py-3">{formatRmQty(product.labels)}</td>
                   <td className="px-4 py-3">{formatRmQty(product.cartons)}</td>
                   <td className="px-4 py-3">{formatRmQty(product.boxes)}</td>
-                  {admin ? (
+                  {canMove ? (
                     <td className="px-4 py-3">
                       <div className="flex flex-wrap gap-2">
-                        <button
-                          type="button"
-                          aria-label={`Add stock for ${productLabel(product)}`}
-                          onClick={() =>
-                            setMovement({ direction: "in", productId: product._id })
-                          }
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink hover:bg-[#f7f5f0]"
-                        >
-                          <Plus className="h-4 w-4" strokeWidth={1.75} />
-                        </button>
-                        <SecondaryButton
-                          type="button"
-                          className="min-h-8 px-3 py-1"
-                          onClick={() =>
-                            setMovement({ direction: "out", productId: product._id })
-                          }
-                        >
-                          Stock out
-                        </SecondaryButton>
+                        {canStockIn ? (
+                          <button
+                            type="button"
+                            aria-label={`Add stock for ${productLabel(product)}`}
+                            onClick={() =>
+                              setMovement({ direction: "in", productId: product._id })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-ink hover:bg-[#f7f5f0]"
+                          >
+                            <Plus className="h-4 w-4" strokeWidth={1.75} />
+                          </button>
+                        ) : null}
+                        {canStockOut ? (
+                          <SecondaryButton
+                            type="button"
+                            className="min-h-8 px-3 py-1"
+                            onClick={() =>
+                              setMovement({ direction: "out", productId: product._id })
+                            }
+                          >
+                            Stock out
+                          </SecondaryButton>
+                        ) : null}
                       </div>
                     </td>
                   ) : null}
@@ -316,7 +339,8 @@ export default function RmMastersPage() {
           ledger={ledger}
           loading={ledgerLoading}
           error={ledgerError}
-          admin={admin}
+          canStockIn={canStockIn}
+          canStockOut={canStockOut}
           onClose={() => {
             setLedgerId("");
             setLedger(null);
@@ -327,7 +351,9 @@ export default function RmMastersPage() {
         />
       ) : null}
 
-      {movement && admin ? (
+      {movement &&
+      ((movement.direction === "in" && canStockIn) ||
+        (movement.direction === "out" && canStockOut)) ? (
         <MovementDialog
           direction={movement.direction}
           products={products}
@@ -447,7 +473,8 @@ function LedgerDialog({
   ledger,
   loading,
   error,
-  admin,
+  canStockIn,
+  canStockOut,
   onClose,
   onAdd,
   onOut,
@@ -456,7 +483,8 @@ function LedgerDialog({
   ledger: PackStockLedger | null;
   loading: boolean;
   error: string | null;
-  admin: boolean;
+  canStockIn: boolean;
+  canStockOut: boolean;
   onClose: () => void;
   onAdd: () => void;
   onOut: () => void;
@@ -482,15 +510,15 @@ function LedgerDialog({
             ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
-            {admin ? (
-              <>
-                <PrimaryButton type="button" onClick={onAdd}>
-                  Add stock
-                </PrimaryButton>
-                <SecondaryButton type="button" onClick={onOut}>
-                  Stock out
-                </SecondaryButton>
-              </>
+            {canStockIn ? (
+              <PrimaryButton type="button" onClick={onAdd}>
+                Add stock
+              </PrimaryButton>
+            ) : null}
+            {canStockOut ? (
+              <SecondaryButton type="button" onClick={onOut}>
+                Stock out
+              </SecondaryButton>
             ) : null}
             <SecondaryButton type="button" onClick={onClose}>
               Close

@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   canEditShmpOrder,
+  canRmStockIn,
+  canRmStockOut,
   canSeeShmpOrderValue,
+  canViewRmStore,
   catalogItemAllowed,
   grantWhenEnabled,
   permissionsForEditor,
@@ -326,5 +329,56 @@ describe("SHMP permission grants", () => {
     };
     assert.equal(shmpActionOn(older, "drivers-vehicles", "delete"), true);
     assert.equal(permissionsForEditor(older).shmp["drivers-vehicles"]?.actions.delete, true);
+  });
+
+  it("keeps RM view on and stock movements off until they are granted", () => {
+    const fresh = grantWhenEnabled("rm");
+    assert.equal("view" in fresh && fresh.view, true);
+    assert.equal("stockIn" in fresh && fresh.stockIn, false);
+    assert.equal("stockOut" in fresh && fresh.stockOut, false);
+    const saved = sanitizeShmpPermissions({
+      version: 1,
+      shmp: {
+        rm: { view: true, stockIn: true, stockOut: false },
+      },
+    });
+    assert.equal(saved.ok, true);
+    if (!saved.ok) return;
+    const access = {
+      companies: ["shmp"],
+      modules: { shmp: ["rm"] },
+      explicit: true,
+      permissions: saved.permissions,
+    };
+    assert.equal(shmpActionOn(access, "rm", "view"), true);
+    assert.equal(shmpActionOn(access, "rm", "stockIn"), true);
+    assert.equal(shmpActionOn(access, "rm", "stockOut"), false);
+    assert.equal(canViewRmStore({ role: "Admin" }), true);
+    assert.equal(canRmStockIn({ role: "Admin" }), true);
+    assert.equal(canRmStockOut({ role: "LabelChecker" }), false);
+    assert.equal(canViewRmStore({ role: "Admin", customAccess: access }), true);
+    assert.equal(canRmStockOut({ role: "Admin", customAccess: access }), false);
+    const cookie = sessionCustomAccess(access);
+    assert.equal(cookie.permissions?.shmp.rm?.stockIn, true);
+    assert.equal(cookie.permissions?.shmp.rm?.stockOut, false);
+
+    const older = {
+      companies: ["shmp"],
+      modules: { shmp: ["rm"] },
+      explicit: true,
+      permissions: { version: 1 as const, shmp: {} },
+    };
+    assert.equal(shmpActionOn(older, "rm", "stockOut"), true);
+    assert.equal(permissionsForEditor(older).shmp.rm?.stockIn, true);
+    assert.equal(canViewRmStore({
+      role: "Admin",
+      customAccess: {
+        ...access,
+        permissions: {
+          version: 1 as const,
+          shmp: { rm: { view: false, stockIn: true, stockOut: true } },
+        },
+      },
+    }), false);
   });
 });

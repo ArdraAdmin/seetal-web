@@ -31,6 +31,7 @@ import {
   orderStatusClass,
   orderStoreName,
   ordersIncludeBoardDispatch,
+  sortOrdersPendingFirst,
   type OrderSection,
 } from "@/lib/shmp-orders";
 
@@ -149,9 +150,11 @@ function ShmpOrdersPage() {
 
   const visible = useMemo(
     () =>
-      orders.filter(
-        (order) =>
-          orderSection(order) === section && orderMatchesQuery(order, query),
+      sortOrdersPendingFirst(
+        orders.filter(
+          (order) =>
+            orderSection(order) === section && orderMatchesQuery(order, query),
+        ),
       ),
     [orders, query, section],
   );

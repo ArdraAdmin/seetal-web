@@ -16,6 +16,7 @@ import {
 import { getCompanies } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
 import { formatRmDate, formatRmQty } from "@/lib/rm-usage";
+import { canRmStockIn, canRmStockOut, canViewRmStore } from "@/lib/shmp-permissions";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import { RmSectionNav } from "./section-nav";
 import {
@@ -67,8 +68,11 @@ function todayInput() {
 }
 
 export default function ShmpRmPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const admin = isAdmin(user);
+  const canView = canViewRmStore(user);
+  const canStockIn = canRmStockIn(user);
+  const canStockOut = canRmStockOut(user);
   const [companyId, setCompanyId] = useState("");
   const [materials, setMaterials] = useState<RmMaterial[]>([]);
   const [ledger, setLedger] = useState<RmLedgerEntry[]>([]);
@@ -103,6 +107,11 @@ export default function ShmpRmPage() {
   }
 
   useEffect(() => {
+    if (authLoading) return;
+    if (user?.customAccess && !canView) {
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     void (async () => {
       setLoading(true);
@@ -112,7 +121,7 @@ export default function ShmpRmPage() {
         if (cancelled) return;
         setCompanyId(id);
         await refresh(id);
-        if (admin) {
+        if (admin || canStockOut) {
           const [orderRows, productRows] = await Promise.all([
             shmpOrders().catch(() => []),
             shmpInventory().catch(() => []),
@@ -137,7 +146,7 @@ export default function ShmpRmPage() {
     };
     // Company is resolved inside this load.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [admin]);
+  }, [admin, authLoading, canStockOut, canView, user?.customAccess]);
 
   async function decide(id: string, action: "approve" | "reject") {
     setBusyId(id);
@@ -172,7 +181,18 @@ export default function ShmpRmPage() {
     }
   }
 
-  if (loading) return <LoadingState label="Loading RM store…" />;
+  if (authLoading || loading) return <LoadingState label="Loading RM store…" />;
+  if (user?.customAccess && !canView) {
+    return (
+      <div className="space-y-6">
+        <RmSectionNav />
+        <EmptyState
+          title="RM store is hidden"
+          description="This account does not have permission to view RM store data."
+        />
+      </div>
+    );
+  }
   if (error && !materials.length && !ledger.length && !approvals.length) {
     return <ErrorState message={error} onRetry={() => window.location.reload()} />;
   }
@@ -184,7 +204,7 @@ export default function ShmpRmPage() {
         title="RM Store"
         subtitle="Purchased materials, what has been consumed against orders, and label checks waiting for approval."
         actions={
-          admin ? (
+          canStockIn ? (
             <PrimaryButton type="button" onClick={() => setStockOpen(true)}>
               Add stock
             </PrimaryButton>
@@ -414,6 +434,7 @@ export default function ShmpRmPage() {
           materials={materials}
           orders={orders}
           products={products}
+          showIssue={canStockOut}
           onSaved={async (message) => {
             await refresh();
             setNotice(message);
@@ -426,7 +447,7 @@ export default function ShmpRmPage() {
         />
       ) : null}
 
-      {stockOpen && admin ? (
+      {stockOpen && canStockIn ? (
         <AddStockDialog
           materials={materials}
           onClose={() => setStockOpen(false)}
@@ -630,6 +651,7 @@ function AdminTools({
   materials,
   orders,
   products,
+  showIssue,
   onSaved,
   onError,
 }: {
@@ -637,6 +659,7 @@ function AdminTools({
   materials: RmMaterial[];
   orders: OrderOption[];
   products: ShmpInventoryProduct[];
+  showIssue: boolean;
   onSaved: (message: string) => Promise<void>;
   onError: (message: string) => void;
 }) {
@@ -817,6 +840,7 @@ function AdminTools({
         </Card>
       </form>
 
+      {showIssue ? (
       <form onSubmit={(event) => void issue(event)}>
         <Card>
           <h2 className="font-semibold text-ink">Issue against an order</h2>
@@ -853,6 +877,7 @@ function AdminTools({
           </div>
         </Card>
       </form>
+      ) : null}
     </div>
   );
 }
