@@ -36,6 +36,7 @@ describe("supervisor SHMP routes", () => {
       "/shmp/rm",
     );
     assert.equal(canLabelCheckerAccessShmpPath("/shmp/rm"), true);
+    assert.equal(canLabelCheckerAccessShmpPath("/shmp/rm/masters"), true);
     assert.equal(canLabelCheckerAccessShmpPath("/shmp/production"), false);
     assert.equal(canLabelCheckerAccessShmpPath("/shmp"), false);
   });

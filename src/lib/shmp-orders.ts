@@ -49,10 +49,17 @@ export function orderStatusClass(status?: string | null) {
   if (value === "inproduction" || value === "in production") {
     return "bg-indigo-100 text-indigo-800";
   }
+  if (value === "cancelled" || value === "canceled") {
+    return "bg-rose-100 text-rose-800";
+  }
   if (value === "pending" || !value) {
     return "bg-amber-100 text-amber-900";
   }
   return "bg-slate-100 text-slate-700";
+}
+
+export function isOrderCancelled(status?: string | null) {
+  return String(status || "").trim().toLowerCase() === "cancelled";
 }
 
 export function orderStoreName(store: unknown) {
@@ -69,7 +76,7 @@ export function orderStoreUid(store: unknown) {
   return String((store as ShmpOrderStore).uid || "").trim();
 }
 
-export type OrderSection = "pending" | "ready" | "delivered";
+export type OrderSection = "pending" | "ready" | "delivered" | "cancelled";
 
 export type ShmpOrderDispatch = {
   ordered?: number;
@@ -92,10 +99,26 @@ export function orderSectionFromQty(input: {
   return "pending";
 }
 
+/** True when the list API already attached a carton board section to every row. */
+export function ordersIncludeBoardDispatch(
+  orders: Array<{ dispatch?: { section?: string } | null }>,
+): boolean {
+  return orders.every((order) => {
+    const section = order.dispatch?.section;
+    return (
+      section === "pending" ||
+      section === "ready" ||
+      section === "delivered" ||
+      section === "cancelled"
+    );
+  });
+}
+
 export function orderSection(order: {
   status?: string;
   dispatch?: ShmpOrderDispatch | null;
 }): OrderSection {
+  if (isOrderCancelled(order.status)) return "cancelled";
   const declared = order.dispatch?.section;
   if (
     declared === "pending" ||

@@ -17,6 +17,7 @@ import { getCompanies } from "@/lib/api";
 import { isAdmin } from "@/lib/auth";
 import { formatRmDate, formatRmQty } from "@/lib/rm-usage";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
+import { RmSectionNav } from "./section-nav";
 import {
   shmpApproveRm,
   shmpCreateMaterial,
@@ -178,6 +179,7 @@ export default function ShmpRmPage() {
 
   return (
     <div className="space-y-6">
+      <RmSectionNav />
       <PageHeader
         title="RM Store"
         subtitle="Purchased materials, what has been consumed against orders, and label checks waiting for approval."

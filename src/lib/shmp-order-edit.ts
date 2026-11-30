@@ -16,7 +16,12 @@ import {
   roundMoney,
 } from "./sales";
 import { cartLineFromProduct } from "./sales-cart";
-import { dispatchFromLines, orderSection, type OrderSection } from "./shmp-orders";
+import {
+  dispatchFromLines,
+  isOrderCancelled,
+  orderSection,
+  type OrderSection,
+} from "./shmp-orders";
 
 export type ShmpEditLine = {
   productId: string;
@@ -160,6 +165,7 @@ export function shmpEditLinesFromDetail(detail: ShmpOrderEditDetail): ShmpEditLi
 
 export function shmpOrderSectionFromDetail(detail: ShmpOrderEditDetail): OrderSection {
   if (detail.order?.status === "Delivered") return "delivered";
+  if (isOrderCancelled(detail.order?.status)) return "cancelled";
   const details = Array.isArray(detail.order?.productDetails)
     ? detail.order.productDetails
     : [];

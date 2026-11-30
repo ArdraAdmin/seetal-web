@@ -21,7 +21,7 @@ import {
   productionStatusClass,
   remainingCartons,
 } from "@/lib/shmp-order-item";
-import { companyIdOf } from "@/lib/shmp-orders";
+import { companyIdOf, isOrderCancelled } from "@/lib/shmp-orders";
 import { shmpRecordAllowed } from "@/lib/shmp-permissions";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import {
@@ -103,6 +103,7 @@ export default function ShmpProductionOrderPage() {
   const [loading, setLoading] = useState(!cached);
 
   const activeShift = currentShift(shifts);
+  const cancelled = isOrderCancelled(detail?.order?.status);
 
   async function ensureCompany() {
     if (companyId) return companyId;
@@ -205,6 +206,10 @@ export default function ShmpProductionOrderPage() {
   }
 
   async function savePacking(productId: string) {
+    if (isOrderCancelled(detail?.order?.status)) {
+      setError("This order is cancelled.");
+      return;
+    }
     const line = (detail?.lines || []).find(
       (row) => String(row.product?._id || "") === productId,
     );
@@ -274,11 +279,13 @@ export default function ShmpProductionOrderPage() {
           deducted after a label checker approves.
         </p>
         <p className="mt-1 text-sm text-slate-600">
-          {activeShift
-            ? `Current shift: ${shiftLabel(activeShift)}`
-            : loading
-              ? ""
-              : "No shift matches the current time."}
+          {cancelled
+            ? "This order is cancelled. Packing is closed."
+            : activeShift
+              ? `Current shift: ${shiftLabel(activeShift)}`
+              : loading
+                ? ""
+                : "No shift matches the current time."}
         </p>
       </div>
 
@@ -342,7 +349,11 @@ export default function ShmpProductionOrderPage() {
                       No packing recorded yet
                     </p>
                   )}
-                  {!finished && pid ? (
+                  {cancelled ? (
+                    <p className="mt-3 text-xs text-slate-500">
+                      This order is cancelled.
+                    </p>
+                  ) : !finished && pid ? (
                     <div className="mt-3 space-y-2">
                       {rows.map((row, index) => (
                         <div

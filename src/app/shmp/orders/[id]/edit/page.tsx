@@ -94,6 +94,11 @@ export default function ShmpOrderEditPage() {
       setLines([]);
       return;
     }
+    if (section === "cancelled") {
+      setError("Cancelled orders cannot be edited");
+      setLines([]);
+      return;
+    }
     const nextLines = shmpEditLinesFromDetail(next);
     setLines(nextLines);
     setStoreId(storeIdFromOrder(order));

@@ -75,7 +75,12 @@ export const SELLING_MODULES: PortalModule[] = [
 ];
 
 export const SHMP_MODULES: PortalModule[] = [
-  { id: "dashboard", label: "Dashboard", href: "/shmp" },
+  {
+    id: "dashboard",
+    label: "Dashboard",
+    href: "/shmp",
+    match: ["/shmp", "/shmp/monthly-sales", "/shmp/salesmen"],
+  },
   {
     id: "drivers-vehicles",
     label: "Drivers & vehicles",

@@ -177,7 +177,9 @@ export default function ShmpInventoryPage() {
 
   async function onCreate(e: FormEvent) {
     e.preventDefault();
-    const payload = buildPayload(addForm, groups);
+    const payload = buildPayload(addForm, groups, {
+      requireSellingPriceUnit: showPrice,
+    });
     if (!payload.ok) {
       toast(payload.error, "info");
       return;
@@ -399,7 +401,11 @@ export default function ShmpInventoryPage() {
                     {baseCode ? ` · Code: ${baseCode}` : ""} ·{" "}
                     {product.unit || "—"}
                     {showPrice
-                      ? ` · ${salesMoney(Number(product.sellingPrice) || 0)}`
+                      ? ` · ${salesMoney(Number(product.sellingPrice) || 0)}${
+                          product.sellingPriceUnit
+                            ? ` · ${product.sellingPriceUnit}`
+                            : ""
+                        }`
                       : ""}
                     {companyNameOf(product)
                       ? ` · ${companyNameOf(product)}`

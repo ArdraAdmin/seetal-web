@@ -93,9 +93,14 @@ describe("opsStatsFromDashboard", () => {
 
   it("builds dashboard drill-down hrefs", () => {
     assert.equal(monthlySalesHref("stl"), "/admin/monthly-sales?company=stl");
+    assert.equal(monthlySalesHref("shmp"), "/shmp/monthly-sales");
     assert.equal(
       salesmanBreakdownHref("abc 1", "shmp"),
-      "/admin/salesmen/abc%201?company=shmp",
+      "/shmp/salesmen/abc%201",
+    );
+    assert.equal(
+      salesmanBreakdownHref("abc 1", "stl"),
+      "/admin/salesmen/abc%201?company=stl",
     );
     assert.equal(dashboardStoresHref("stl"), "/admin/stores");
     assert.equal(dashboardStoresHref("shmp"), "/shmp/stores");

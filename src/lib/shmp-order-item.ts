@@ -67,6 +67,28 @@ export function isOrderItemDone(status?: string | null) {
   return String(status || "").trim() === "Done";
 }
 
+/** Pending lines first. Other lines keep the order they were saved in. */
+export function sortOrderLinesPendingFirst<
+  T extends { productionStatus?: string | null },
+>(lines: T[]): T[] {
+  return lines
+    .map((line, index) => ({ line, index }))
+    .sort((a, b) => {
+      const rank =
+        productionLineRank(a.line.productionStatus) -
+        productionLineRank(b.line.productionStatus);
+      if (rank !== 0) return rank;
+      return a.index - b.index;
+    })
+    .map((row) => row.line);
+}
+
+function productionLineRank(status?: string | null) {
+  const value = String(status || "").trim().toLowerCase();
+  if (!value || value === "pending") return 0;
+  return 1;
+}
+
 export function productionStatusClass(status?: string | null) {
   const value = String(status || "Pending").trim().toLowerCase();
   if (value === "done" || value === "completed") {

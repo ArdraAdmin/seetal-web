@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   derivePiecesPerCarton,
+  isSellingPriceUnit,
   normalizeShmpUnit,
   packingRatiosFromProduct,
   parseRequiredPackingCount,
+  SELLING_PRICE_UNITS,
 } from "./shmp-inventory-packing.ts";
 
 describe("normalizeShmpUnit", () => {
@@ -52,6 +54,17 @@ describe("packingRatiosFromProduct migration A", () => {
         cartonRatioValue: "8",
       },
     );
+  });
+});
+
+describe("selling price unit", () => {
+  it("lists the price bases shown next to base selling price", () => {
+    assert.deepEqual(
+      [...SELLING_PRICE_UNITS],
+      ["AED/Set", "AED/Piece", "AED/Cartons", "AED/Box"],
+    );
+    assert.equal(isSellingPriceUnit("AED/Box"), true);
+    assert.equal(isSellingPriceUnit("AED/Ctn"), false);
   });
 });
 

@@ -100,6 +100,7 @@ export default function ShmpProductionPage() {
       orders.filter(
         (order) =>
           orderSection(order) !== "delivered" &&
+          orderSection(order) !== "cancelled" &&
           orderMatchesQuery(order, orderQuery),
       ),
     [orders, orderQuery],
@@ -175,11 +176,11 @@ export default function ShmpProductionPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-medium text-brand-dark">
-                          {String(order.tempOrderInvoiceNo || order._id)}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-600">
+                        <p className="font-bold text-ink">
                           {orderStoreName(order.store) || "Store not set"}
+                        </p>
+                        <p className="mt-0.5 text-brand-dark">
+                          {String(order.tempOrderInvoiceNo || order._id)}
                         </p>
                       </div>
                       <span className="shrink-0 text-xs text-slate-500">
@@ -202,7 +203,7 @@ export default function ShmpProductionPage() {
               <li className="text-slate-500">
                 {orderQuery.trim()
                   ? "No orders match that search."
-                  : "Every order is delivered."}
+                  : "No open orders."}
               </li>
             ) : null}
           </ul>

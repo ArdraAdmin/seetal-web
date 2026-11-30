@@ -25,9 +25,11 @@ import {
   PACKING_INNERS_HINT,
   PACKING_LABELS_HINT,
   PACKING_OUTERS_HINT,
+  SELLING_PRICE_UNITS,
   SHMP_UNITS,
   UNIT_RATIO_HINT,
   UNIT_RATIO_KINDS,
+  isSellingPriceUnit,
 } from "@/lib/shmp-inventory-packing";
 import {
   newStoreVisibilityRow,
@@ -56,6 +58,7 @@ export type ProductFormState = {
   packingOuters: string;
   amountInUnits: string;
   sellingPrice: string;
+  sellingPriceUnit: string;
   isDisplay: boolean;
   description: string;
   cartonWeight: string;
@@ -84,6 +87,7 @@ export const EMPTY_FORM: ProductFormState = {
   packingOuters: "",
   amountInUnits: "0",
   sellingPrice: "0",
+  sellingPriceUnit: "",
   isDisplay: true,
   description: "",
   cartonWeight: "",
@@ -261,6 +265,7 @@ export function formFromProduct(
     packingOuters: packingCountFromProduct(product.packingOuters),
     amountInUnits: String(amountInUnits),
     sellingPrice: String(product.sellingPrice ?? 0),
+    sellingPriceUnit: String(product.sellingPriceUnit ?? ""),
     isDisplay: Boolean(product.isDisplay ?? true),
     description: String(product.description ?? ""),
     cartonWeight: measureText(product.cartonWeight),
@@ -551,6 +556,7 @@ export type BuiltInventoryPayload =
 export function buildPayload(
   form: ProductFormState,
   groups: CategoryGroup[],
+  options?: { requireSellingPriceUnit?: boolean },
 ): BuiltInventoryPayload {
   const category = resolveShmpInventoryCategory(
     form.category,
@@ -587,6 +593,22 @@ export function buildPayload(
   if (!inners.ok) return inners;
   const outers = parseRequiredPackingCount(form.packingOuters, "Outers (Cartons)");
   if (!outers.ok) return outers;
+  const requireSellingPriceUnit = options?.requireSellingPriceUnit !== false;
+  const sellingPriceUnit = form.sellingPriceUnit.trim();
+  if (requireSellingPriceUnit && !isSellingPriceUnit(sellingPriceUnit)) {
+    return {
+      ok: false,
+      error:
+        "Select whether the base selling price is AED/Set, AED/Piece, AED/Cartons, or AED/Box",
+    };
+  }
+  if (sellingPriceUnit && !isSellingPriceUnit(sellingPriceUnit)) {
+    return {
+      ok: false,
+      error:
+        "Base selling price unit must be AED/Set, AED/Piece, AED/Cartons, or AED/Box",
+    };
+  }
 
   const profiles = storeProfilesFromRows(form.pricing);
   if (!profiles.ok) return profiles;
@@ -624,6 +646,7 @@ export function buildPayload(
       ratio,
       amountInUnits: Number(form.amountInUnits) || 0,
       sellingPrice: Number(form.sellingPrice) || 0,
+      ...(isSellingPriceUnit(sellingPriceUnit) ? { sellingPriceUnit } : {}),
       isDisplay: form.isDisplay,
       description: form.description.trim() || undefined,
       cartonWeight: form.cartonWeight.trim() === "" ? "" : Number(form.cartonWeight),
@@ -843,17 +866,48 @@ export function ProductFields({
           />
         ) : null}
         {showPrice ? (
-          <TextField
-            label="Base selling price"
-            required
-            type="number"
-            min={0}
-            step="0.01"
-            value={form.sellingPrice}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, sellingPrice: e.target.value }))
-            }
-          />
+          <div className="space-y-1.5 sm:col-span-2">
+            <FieldLabel label="Base selling price" required />
+            <div className="grid grid-cols-[minmax(0,1fr)_11.5rem] gap-2">
+              <input
+                required
+                aria-label="Base selling price"
+                type="number"
+                min={0}
+                step="0.01"
+                value={form.sellingPrice}
+                onChange={(e) =>
+                  setForm((prev) => ({ ...prev, sellingPrice: e.target.value }))
+                }
+                className="w-full rounded-lg border border-line bg-white px-3 py-2 text-base text-ink outline-none placeholder:text-slate-400 focus:border-brand focus:ring-1 focus:ring-brand sm:text-sm"
+              />
+              <select
+                required
+                aria-label="Base selling price unit"
+                value={form.sellingPriceUnit}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    sellingPriceUnit: e.target.value,
+                  }))
+                }
+                className="w-full rounded-lg border border-line bg-white px-3 py-2 text-base text-ink outline-none focus:border-brand focus:ring-1 focus:ring-brand sm:text-sm"
+              >
+                <option value="">Select</option>
+                {form.sellingPriceUnit &&
+                !isSellingPriceUnit(form.sellingPriceUnit) ? (
+                  <option value={form.sellingPriceUnit}>
+                    {form.sellingPriceUnit}
+                  </option>
+                ) : null}
+                {SELLING_PRICE_UNITS.map((unit) => (
+                  <option key={unit} value={unit}>
+                    {unit}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
         ) : null}
         <TextField
           label="Description"

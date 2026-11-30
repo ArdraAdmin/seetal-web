@@ -74,6 +74,10 @@ describe("shmp order edit helpers", () => {
       order,
       lines: [{ ordered: 1, produced: 1, delivered: 0, ready: 1 }],
     }), "ready");
+    assert.equal(shmpOrderSectionFromDetail({
+      order: { ...order, status: "Cancelled" },
+      lines: [{ ordered: 1, produced: 0, delivered: 0, ready: 0 }],
+    }), "cancelled");
   });
 
   it("derives carton ratio from aggregate when product ratio is missing", () => {

@@ -15,6 +15,7 @@ import {
   Factory,
   Folders,
   Image as ImageIcon,
+  Layers,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -107,7 +108,24 @@ const NAV: NavEntry[] = [
   { kind: "link", item: { href: "/shmp/inventory", label: "Inventory", icon: Package, moduleId: "inventory" } },
   { kind: "link", item: { href: "/shmp/catalog", label: "Catalog", icon: ImageIcon, moduleId: "catalog" } },
   { kind: "link", item: { href: "/shmp/production", label: "Production", icon: Factory, moduleId: "production" } },
-  { kind: "link", item: { href: "/shmp/rm", label: "RM Store", icon: Boxes, moduleId: "rm" } },
+  {
+    kind: "group",
+    group: {
+      id: "rm",
+      label: "RM Store",
+      icon: Boxes,
+      href: "/shmp/rm",
+      moduleId: "rm",
+      children: [
+        {
+          href: "/shmp/rm/masters",
+          label: "Masters",
+          icon: Layers,
+          moduleId: "rm",
+        },
+      ],
+    },
+  },
   {
     kind: "link",
     item: {
@@ -186,8 +204,8 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [collapseReady, setCollapseReady] = useState(false);
-  const [hrOpen, setHrOpen] = useState(false);
-  const [hrDismissedPath, setHrDismissedPath] = useState<string | null>(null);
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
+  const [dismissedAt, setDismissedAt] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
@@ -253,11 +271,6 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
     ];
   });
   const navItems = navTargetsForActive(navEntries);
-  const hrGroup = navEntries.find(
-    (entry): entry is Extract<NavEntry, { kind: "group" }> =>
-      entry.kind === "group" && entry.group.id === "hr",
-  )?.group;
-  const inHrSection = hrGroup ? pathInNavGroup(pathname, hrGroup) : false;
   const canSwitchEnvironment = (user?.environments?.length ?? 0) > 1;
 
   return (
@@ -330,31 +343,37 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
                     "/shmp",
                   )
                 : false;
-              const hrDismissed = hrDismissedPath === pathname;
+              const inSection = pathInNavGroup(pathname, group);
+              const dismissed = dismissedAt[group.id] === pathname;
               const showChildren =
-                !hrDismissed &&
-                (hrOpen || inHrSection) &&
+                !dismissed &&
+                (Boolean(openGroups[group.id]) || inSection) &&
                 group.children.length > 0 &&
                 (!collapsed || mobileOpen);
               const headerClass = `flex min-w-0 flex-1 items-center gap-2.5 px-3 py-2.5 ${
                 collapsed ? "lg:justify-center lg:px-2" : ""
               }`;
 
-              function toggleHrGroup() {
+              function toggleGroup() {
                 if (showChildren) {
-                  setHrOpen(false);
-                  setHrDismissedPath(pathname);
+                  setOpenGroups((prev) => ({ ...prev, [group.id]: false }));
+                  setDismissedAt((prev) => ({ ...prev, [group.id]: pathname }));
                   return;
                 }
-                setHrDismissedPath(null);
-                setHrOpen(true);
+                setDismissedAt((prev) => {
+                  if (!(group.id in prev)) return prev;
+                  const next = { ...prev };
+                  delete next[group.id];
+                  return next;
+                });
+                setOpenGroups((prev) => ({ ...prev, [group.id]: true }));
               }
 
               return (
                 <li key={group.id}>
                   <div
                     className={`flex items-center rounded-xl text-[13.5px] font-medium text-black transition ${
-                      groupActive || inHrSection
+                      groupActive || inSection
                         ? "bg-white/70 shadow-sm"
                         : "hover:bg-white/50"
                     } ${collapsed ? "lg:justify-center" : ""}`}
@@ -364,8 +383,13 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
                         href={group.href}
                         title={group.label}
                         onClick={() => {
-                          setHrDismissedPath(null);
-                          setHrOpen(true);
+                          setDismissedAt((prev) => {
+                            if (!(group.id in prev)) return prev;
+                            const next = { ...prev };
+                            delete next[group.id];
+                            return next;
+                          });
+                          setOpenGroups((prev) => ({ ...prev, [group.id]: true }));
                           setMobileOpen(false);
                         }}
                         className={headerClass}
@@ -382,7 +406,7 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
                       <button
                         type="button"
                         title={group.label}
-                        onClick={toggleHrGroup}
+                        onClick={toggleGroup}
                         className={headerClass}
                       >
                         <GroupIcon
@@ -406,7 +430,7 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
                         className={`mr-1 rounded-lg p-1.5 hover:bg-white/60 ${
                           collapsed ? "lg:hidden" : ""
                         }`}
-                        onClick={toggleHrGroup}
+                        onClick={toggleGroup}
                       >
                         <ChevronDown
                           className={`h-4 w-4 text-black transition-transform ${

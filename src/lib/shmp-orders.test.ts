@@ -5,6 +5,7 @@ import {
   dispatchFromLines,
   orderMatchesQuery,
   orderPayableAmount,
+  isOrderCancelled,
   orderSection,
   orderStatusClass,
   orderStoreName,
@@ -69,6 +70,18 @@ describe("orderSection", () => {
         dispatch: { section: "delivered", ordered: 100, delivered: 100, ready: 0 },
       }),
       "delivered",
+    );
+  });
+
+  it("keeps a cancelled order out of pending even when nothing was packed", () => {
+    assert.equal(isOrderCancelled("Cancelled"), true);
+    assert.equal(isOrderCancelled("InProduction"), false);
+    assert.equal(
+      orderSection({
+        status: "Cancelled",
+        dispatch: { section: "pending", ordered: 100, delivered: 0, ready: 0 },
+      }),
+      "cancelled",
     );
   });
 });
@@ -158,6 +171,7 @@ describe("orderStatusClass", () => {
     assert.match(orderStatusClass("Delivered"), /emerald/);
     assert.match(orderStatusClass("Ready to deliver"), /violet/);
     assert.match(orderStatusClass("InProduction"), /indigo/);
+    assert.match(orderStatusClass("Cancelled"), /rose/);
     assert.match(orderStatusClass("Something else"), /slate/);
   });
 });

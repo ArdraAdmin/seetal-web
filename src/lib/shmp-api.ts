@@ -386,6 +386,67 @@ export const shmpSaveBom = (body: Record<string, unknown>) =>
 export const shmpExpectedRm = (orderId: string) =>
   shmpRequest(`/rm/expected/${orderId}`);
 
+export type PackStockCounts = {
+  labels: number;
+  cartons: number;
+  boxes: number;
+};
+
+export type PackStockProduct = PackStockCounts & {
+  _id: string;
+  itemName?: string;
+  itemRef?: string;
+  packingLabels?: number;
+  packingInners?: number;
+};
+
+export type PackStockSummary = {
+  totals: PackStockCounts;
+  products: PackStockProduct[];
+};
+
+export type PackStockLedgerEntry = {
+  _id: string;
+  direction: "in" | "out";
+  labels: number;
+  cartons: number;
+  boxes: number;
+  source?: string;
+  remarks?: string;
+  receiptDate?: string;
+  createdAt?: string;
+  order?: { tempOrderInvoiceNo?: string } | string | null;
+  createdBy?: { name?: string } | string | null;
+};
+
+export type PackStockLedger = {
+  balance: PackStockCounts;
+  entries: PackStockLedgerEntry[];
+};
+
+export const shmpPackStock = (companyId?: string) =>
+  shmpRequest<PackStockSummary>(
+    `/rm/pack-stock${companyId ? `?companyId=${encodeURIComponent(companyId)}` : ""}`,
+  );
+
+export const shmpPackStockLedger = (productId: string) =>
+  shmpRequest<PackStockLedger>(`/rm/pack-stock/${encodeURIComponent(productId)}/ledger`);
+
+export const shmpPackStockMove = (body: {
+  companyId?: string;
+  productId: string;
+  direction: "in" | "out";
+  labels: number;
+  cartons: number;
+  boxes: number;
+  remarks?: string;
+  receiptDate?: string;
+}) =>
+  shmpRequest<{ balance: PackStockCounts }>("/rm/pack-stock", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
 export type ShmpOrderProgress = {
   totalItems?: number;
   doneItems?: number;
@@ -426,6 +487,12 @@ export const shmpSendToProduction = (id: string) =>
 
 export const shmpStartOrder = (id: string) =>
   shmpRequest(`/orders/${id}/start`, {
+    method: "POST",
+    body: "{}",
+  });
+
+export const shmpCancelOrder = (id: string) =>
+  shmpRequest(`/orders/${id}/cancel`, {
     method: "POST",
     body: "{}",
   });
@@ -832,6 +899,7 @@ export type ShmpInventoryProduct = {
   packingOuters?: number;
   ratio?: number;
   sellingPrice?: number;
+  sellingPriceUnit?: string;
   isDisplay?: boolean;
   description?: string;
   dimensions?: string;

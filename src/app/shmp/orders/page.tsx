@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { DeliverOrderDialog } from "@/components/DeliverOrderDialog";
@@ -9,6 +16,12 @@ import { TextField } from "@/components/ui";
 import { salesMoney } from "@/lib/sales";
 import { shmpOrders } from "@/lib/shmp-api";
 import { ensureOrderDispatch } from "@/lib/shmp-order-board";
+import {
+  peekOrdersBoardMemory,
+  readOrdersBoardSession,
+  saveOrdersBoard,
+  type OrdersBoardRow,
+} from "@/lib/shmp-orders-cache";
 import { canSeeShmpOrderValue } from "@/lib/shmp-permissions";
 import {
   cartonProgressLabel,
@@ -17,19 +30,12 @@ import {
   orderSection,
   orderStatusClass,
   orderStoreName,
+  ordersIncludeBoardDispatch,
   type OrderSection,
-  type ShmpOrderDispatch,
 } from "@/lib/shmp-orders";
 
-type OrderRow = {
-  _id?: string;
-  tempOrderInvoiceNo?: string;
-  status?: string;
-  store?: unknown;
-  payableAmount?: number | null;
-  totalCost?: number | null;
-  dispatch?: ShmpOrderDispatch | null;
-};
+const useIsoLayoutEffect =
+  typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 const SECTIONS: Array<{ id: OrderSection; label: string; empty: string }> = [
   {
@@ -47,10 +53,20 @@ const SECTIONS: Array<{ id: OrderSection; label: string; empty: string }> = [
     label: "Delivered",
     empty: "No delivered orders yet.",
   },
+  {
+    id: "cancelled",
+    label: "Cancelled",
+    empty: "No cancelled orders.",
+  },
 ];
 
 function parseSection(value: string | null): OrderSection {
-  if (value === "ready" || value === "delivered" || value === "pending") {
+  if (
+    value === "ready" ||
+    value === "delivered" ||
+    value === "pending" ||
+    value === "cancelled"
+  ) {
     return value;
   }
   return "pending";
@@ -61,32 +77,52 @@ function ShmpOrdersPage() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const showOrderValue = canSeeShmpOrderValue(user);
-  const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [orders, setOrders] = useState<OrdersBoardRow[]>(
+    () => peekOrdersBoardMemory() ?? [],
+  );
   const [section, setSection] = useState<OrderSection>(
     parseSection(searchParams.get("section")),
   );
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [deliverOrder, setDeliverOrder] = useState<OrderRow | null>(null);
+  const [loading, setLoading] = useState(() => peekOrdersBoardMemory() === null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [deliverOrder, setDeliverOrder] = useState<OrdersBoardRow | null>(null);
+  const requestId = useRef(0);
 
-  async function refresh() {
-    setLoading(true);
+  async function refresh(background = false) {
+    const id = ++requestId.current;
+    if (!background) setLoading(true);
+    setRefreshing(true);
     try {
-      const list = (await shmpOrders()) as OrderRow[];
-      const withDispatch = await ensureOrderDispatch(list);
-      setOrders(withDispatch);
+      const list = (await shmpOrders()) as OrdersBoardRow[];
+      const withDispatch = ordersIncludeBoardDispatch(list)
+        ? list
+        : await ensureOrderDispatch(list);
+      if (id !== requestId.current) return;
+      setOrders(saveOrdersBoard(withDispatch));
       setError(null);
     } catch (e) {
+      if (id !== requestId.current) return;
       setError(e instanceof Error ? e.message : "Failed");
     } finally {
+      if (id !== requestId.current) return;
       setLoading(false);
+      setRefreshing(false);
     }
   }
 
-  useEffect(() => {
-    void refresh();
+  useIsoLayoutEffect(() => {
+    const memory = peekOrdersBoardMemory();
+    const stored = memory ?? readOrdersBoardSession();
+    if (memory === null && stored) {
+      setOrders(stored);
+      setLoading(false);
+    }
+    void refresh(stored !== null);
+    // Cached rows paint immediately; this refresh only replaces them.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -105,6 +141,7 @@ function ShmpOrdersPage() {
       pending: 0,
       ready: 0,
       delivered: 0,
+      cancelled: 0,
     };
     for (const order of orders) tally[orderSection(order)] += 1;
     return tally;
@@ -137,15 +174,16 @@ function ShmpOrdersPage() {
           <h1 className="text-2xl font-bold text-ink">Orders</h1>
           <p className="mt-1 text-sm text-slate-600">
             New orders start in Pending. Packed cartons move to Ready to
-            deliver. Record packing in Production.
+            deliver. Cancelled orders stay in Cancelled. Record packing in
+            Production.
           </p>
         </div>
         <button
           type="button"
-          onClick={() => void refresh()}
+          onClick={() => void refresh(!loading)}
           className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium"
         >
-          Refresh
+          {refreshing ? "Refreshing…" : "Refresh"}
         </button>
       </div>
 
@@ -215,11 +253,11 @@ function ShmpOrdersPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <span className="font-medium text-brand-dark">
-                          {String(order.tempOrderInvoiceNo || order._id)}
-                        </span>
-                        <p className="mt-0.5 text-xs text-slate-600">
+                        <p className="font-bold text-ink">
                           {storeName || "Store not set"}
+                        </p>
+                        <p className="mt-0.5 text-brand-dark">
+                          {String(order.tempOrderInvoiceNo || order._id)}
                         </p>
                       </div>
                       <div className="shrink-0 text-right">

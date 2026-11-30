@@ -84,6 +84,24 @@ describe("custom user access", () => {
     assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/categories"), true);
     assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/catalog"), false);
     assert.equal(canCustomUserAccessPath(access.access, "/shmp/hr"), false);
+    const withDashboard = sanitizeCustomAccess({
+      companies: ["shmp"],
+      modules: { shmp: ["dashboard"] },
+    });
+    assert.equal(withDashboard.ok, true);
+    if (!withDashboard.ok) return;
+    assert.equal(
+      canCustomUserAccessPath(withDashboard.access, "/shmp/monthly-sales"),
+      true,
+    );
+    assert.equal(
+      canCustomUserAccessPath(withDashboard.access, "/shmp/salesmen/abc"),
+      true,
+    );
+    assert.equal(
+      canCustomUserAccessPath(access.access, "/shmp/monthly-sales"),
+      false,
+    );
     assert.equal(canCustomUserAccessPath(access.access, "/shmp/users/new"), false);
     assert.equal(firstAllowedPath(access.access, "stl"), "/admin/stores");
     assert.equal(firstAllowedPath(access.access, "shmp"), "/shmp/production");

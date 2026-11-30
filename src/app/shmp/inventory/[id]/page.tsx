@@ -165,7 +165,9 @@ function InventoryItemDetail() {
   async function onSave(e: FormEvent) {
     e.preventDefault();
     if (!editForm) return;
-    const payload = buildPayload(editForm, groups);
+    const payload = buildPayload(editForm, groups, {
+      requireSellingPriceUnit: showPrice,
+    });
     if (!payload.ok) {
       toast(payload.error, "info");
       return;
@@ -375,7 +377,11 @@ function InventoryItemDetail() {
               {showPrice ? (
               <DetailField
                 label="Base selling price"
-                value={salesMoney(Number(product.sellingPrice) || 0)}
+                value={
+                  product.sellingPriceUnit
+                    ? `${salesMoney(Number(product.sellingPrice) || 0)} · ${product.sellingPriceUnit}`
+                    : salesMoney(Number(product.sellingPrice) || 0)
+                }
               />
               ) : null}
               {showQty ? (

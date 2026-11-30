@@ -7,6 +7,7 @@ import {
   orderLineUnitLabel,
   parseSplitAssignments,
   productionStatusClass,
+  sortOrderLinesPendingFirst,
   qtyInCartons,
   remainingCartons,
   unitReqByProductId,
@@ -69,6 +70,22 @@ describe("remainingCartons", () => {
     assert.equal(remainingCartons({ remainingProduction: 40, ordered: 100 }), 40);
     assert.equal(remainingCartons({ ordered: 100, produced: 25 }), 75);
     assert.equal(remainingCartons({ remainingProduction: 0, ordered: 10 }), 0);
+  });
+});
+
+describe("sortOrderLinesPendingFirst", () => {
+  it("lifts pending lines and keeps the original order inside each group", () => {
+    const sorted = sortOrderLinesPendingFirst([
+      { id: "done-a", productionStatus: "Done" },
+      { id: "pending-b", productionStatus: "Pending" },
+      { id: "assigned-c", productionStatus: "Assigned" },
+      { id: "pending-d", productionStatus: "" },
+      { id: "done-e", productionStatus: "Done" },
+    ]);
+    assert.deepEqual(
+      sorted.map((line) => line.id),
+      ["pending-b", "pending-d", "done-a", "assigned-c", "done-e"],
+    );
   });
 });
 

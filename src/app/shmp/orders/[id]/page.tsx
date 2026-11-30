@@ -11,6 +11,7 @@ import {
   orderLineUnitLabel,
   productionStatusClass,
   ratioByProductId,
+  sortOrderLinesPendingFirst,
   unitReqByProductId,
 } from "@/lib/shmp-order-item";
 import {
@@ -21,11 +22,17 @@ import {
   tripsForOrder,
   type OrderDeliveryTrip,
 } from "@/lib/shmp-order-deliveries";
-import { cachedShmpOrderDetail, shmpDeliveries, shmpOrderDetail } from "@/lib/shmp-api";
+import {
+  cachedShmpOrderDetail,
+  shmpCancelOrder,
+  shmpDeliveries,
+  shmpOrderDetail,
+} from "@/lib/shmp-api";
 import { canEditShmpOrder } from "@/lib/shmp-permissions";
 import {
   cartonProgressLabel,
   dispatchFromLines,
+  isOrderCancelled,
   orderStatusClass,
   type ShmpOrderDispatch,
 } from "@/lib/shmp-orders";
@@ -80,6 +87,7 @@ export default function ShmpOrderDetailPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(!cached);
   const [deliverOpen, setDeliverOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
 
   async function loadDetail() {
     if (!orderId) return;
@@ -130,7 +138,35 @@ export default function ShmpOrderDetailPage() {
     }),
   );
   const invoice = detail?.order?.tempOrderInvoiceNo || orderId || "Order";
-  const canDeliver = dispatch.section === "ready";
+  const cancelled = isOrderCancelled(detail?.order?.status);
+  const canDeliver = !cancelled && dispatch.section === "ready";
+  const canCancel =
+    canEdit &&
+    Boolean(detail) &&
+    !cancelled &&
+    String(detail?.order?.status || "") !== "Delivered" &&
+    dispatch.section !== "delivered";
+  const itemLines = sortOrderLinesPendingFirst(detail?.lines || []);
+
+  async function cancelOrder() {
+    if (!orderId || cancelling) return;
+    const confirmed = window.confirm(
+      "Cancel this order? It moves to Cancelled and cannot be packed or delivered.",
+    );
+    if (!confirmed) return;
+    setCancelling(true);
+    setNotice(null);
+    setError(null);
+    try {
+      await shmpCancelOrder(orderId);
+      setNotice("Order cancelled.");
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not cancel order");
+    } finally {
+      setCancelling(false);
+    }
+  }
   const vehicleLabels = deliveryVehicleSummary(trips);
   const hasDeliveredCartons = (detail?.lines || []).some(
     (line) => (Number(line.delivered) || 0) > 0,
@@ -169,7 +205,7 @@ export default function ShmpOrderDetailPage() {
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
-          {canEdit && dispatch.section !== "delivered" ? (
+          {canEdit && !cancelled && dispatch.section !== "delivered" ? (
             <Link
               href={`/shmp/orders/${orderId}/edit`}
               className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium"
@@ -177,13 +213,23 @@ export default function ShmpOrderDetailPage() {
               Edit order
             </Link>
           ) : null}
-          {dispatch.section !== "delivered" ? (
+          {!cancelled && dispatch.section !== "delivered" ? (
             <Link
               href={`/shmp/production/${orderId}`}
               className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium"
             >
               Record packing
             </Link>
+          ) : null}
+          {canCancel ? (
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={() => void cancelOrder()}
+              className="rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-700 disabled:opacity-60"
+            >
+              {cancelling ? "Cancelling…" : "Cancel order"}
+            </button>
           ) : null}
           {canDeliver ? (
             <button
@@ -218,7 +264,7 @@ export default function ShmpOrderDetailPage() {
           <div className="rounded-2xl border border-line bg-white p-5">
             <h2 className="font-semibold">Order items</h2>
             <div className="mt-3 space-y-3">
-              {(detail?.lines || []).map((line) => {
+              {itemLines.map((line) => {
                 const pid = String(line.product?._id || "");
                 const unit =
                   line.unitReq ||
@@ -238,7 +284,7 @@ export default function ShmpOrderDetailPage() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="font-medium text-ink">
+                        <p className="font-bold text-ink">
                           {line.product?.itemName || "Item"}
                         </p>
                         <p className="text-xs text-slate-500">

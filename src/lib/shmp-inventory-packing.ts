@@ -9,6 +9,14 @@ export type UnitRatioKind = (typeof UNIT_RATIO_KINDS)[number];
 export const CARTON_RATIO_KINDS = ["Pcs/Ctn", "Sets/Ctn", "Box/Ctn"] as const;
 export type CartonRatioKind = (typeof CARTON_RATIO_KINDS)[number];
 
+export const SELLING_PRICE_UNITS = [
+  "AED/Set",
+  "AED/Piece",
+  "AED/Cartons",
+  "AED/Box",
+] as const;
+export type SellingPriceUnit = (typeof SELLING_PRICE_UNITS)[number];
+
 export const UNIT_RATIO_HINT =
   "How many pieces make up one selling unit. Choose Pcs when you sell loose pieces, Pcs/Set when pieces are sold in sets, or Pcs/Box when pieces are packed in an inner box.";
 
@@ -34,6 +42,10 @@ export function isUnitRatioKind(value: string): value is UnitRatioKind {
 
 export function isCartonRatioKind(value: string): value is CartonRatioKind {
   return (CARTON_RATIO_KINDS as readonly string[]).includes(value);
+}
+
+export function isSellingPriceUnit(value: string): value is SellingPriceUnit {
+  return (SELLING_PRICE_UNITS as readonly string[]).includes(value);
 }
 
 /** Map legacy free-text units onto the new dropdown values. */

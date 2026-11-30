@@ -2,6 +2,7 @@ import type { DashboardStats } from "./api";
 import type { AdminKpiDashboard, CompanyKey } from "./stl-features-api";
 
 export function monthlySalesHref(companyKey: CompanyKey) {
+  if (companyKey === "shmp") return "/shmp/monthly-sales";
   return `/admin/monthly-sales?company=${encodeURIComponent(companyKey)}`;
 }
 
@@ -9,7 +10,9 @@ export function salesmanBreakdownHref(
   salesId: string,
   companyKey: CompanyKey,
 ) {
-  return `/admin/salesmen/${encodeURIComponent(salesId)}?company=${encodeURIComponent(companyKey)}`;
+  const id = encodeURIComponent(salesId);
+  if (companyKey === "shmp") return `/shmp/salesmen/${id}`;
+  return `/admin/salesmen/${id}?company=${encodeURIComponent(companyKey)}`;
 }
 
 export function dashboardInventoryHref(side: CompanyKey) {
