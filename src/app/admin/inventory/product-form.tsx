@@ -12,12 +12,22 @@ import {
   existingItemLabel,
   getCategories,
   getCompanies,
+  getMasterCategories,
   normalizeItemRef,
   updateProduct,
   type CompanyRecord,
 } from "@/lib/api";
 import type { Product, ProductArtworkFile } from "@/lib/types";
-import { parseCategoryGroups, type CategoryGroup } from "@/lib/categories";
+import {
+  categoryCompany,
+  inventoryCategoriesForCompany,
+  mergeCategoryGroups,
+  parseCategoryGroups,
+  parseMasterCategories,
+  type CategoryCompanyKey,
+  type CategoryGroup,
+} from "@/lib/categories";
+import { companyKeyFromRecord } from "@/lib/custom-users";
 import { useToast } from "@/components/Toast";
 import { ProductArtworkField } from "@/components/ProductArtwork";
 import { ProductImageField } from "@/components/ProductImage";
@@ -58,6 +68,17 @@ function displayCompanyName(company: CompanyRecord) {
     }
   }
   return companyLabel(company);
+}
+
+function categoryKeyForCompany(
+  companyId: string,
+  companies: CompanyRecord[],
+): CategoryCompanyKey | null {
+  const company = companies.find((item) => item._id === companyId);
+  if (!company) return null;
+  const key = companyKeyFromRecord(company);
+  if (key === "stl" || key === "shlaxmi" || key === "sarvah") return key;
+  return null;
 }
 
 function orderedCompanies(list: CompanyRecord[]) {
@@ -253,7 +274,14 @@ export function ProductForm({
     setLoadingCategories(true);
     void (async () => {
       try {
-        const parsed = parseCategoryGroups(await getCategories());
+        const [categoryData, masterData] = await Promise.all([
+          getCategories(),
+          getMasterCategories(),
+        ]);
+        const parsed = mergeCategoryGroups(
+          parseCategoryGroups(categoryData),
+          parseMasterCategories(masterData),
+        );
         if (!cancelled) setGroups(parsed);
       } catch {
         if (!cancelled) {
@@ -313,27 +341,66 @@ export function ProductForm({
     );
   }, [product, companyKey, companies, groups, user?.customAccess]);
 
-  const selectedGroup = useMemo(
-    () =>
+  const categoryKey = categoryKeyForCompany(form.company, companies);
+  const categoryOptions = useMemo(
+    () => inventoryCategoriesForCompany(groups, categoryKey),
+    [groups, categoryKey],
+  );
+
+  const selectedGroup = useMemo(() => {
+    const inCompany =
+      categoryOptions.find(
+        (group) =>
+          group.masterCategoryId === form.category || group.name === form.category,
+      ) || null;
+    if (inCompany || !editing) return inCompany;
+    return (
       groups.find(
         (group) =>
           group.masterCategoryId === form.category || group.name === form.category,
-      ) || null,
-    [groups, form.category],
-  );
+      ) || null
+    );
+  }, [categoryOptions, groups, form.category, editing]);
 
-  const subOptions = useMemo(
-    () =>
-      [...(selectedGroup?.items ?? [])].sort((a, b) =>
-        String(a.subCategory || "").localeCompare(String(b.subCategory || "")),
-      ),
-    [selectedGroup],
-  );
+  const subOptions = useMemo(() => {
+    const items = selectedGroup?.items ?? [];
+    const scoped =
+      categoryKey && categoryCompany(selectedGroup?.company) === categoryKey
+        ? items.filter((item) => categoryCompany(item.company) === categoryKey)
+        : items;
+    return [...scoped].sort((a, b) =>
+      String(a.subCategory || "").localeCompare(String(b.subCategory || "")),
+    );
+  }, [selectedGroup, categoryKey]);
 
   const companyOptions = useMemo(
-    () => filterCompaniesForModule(companies, user?.customAccess, "inventory"),
+    () =>
+      filterCompaniesForModule(companies, user?.customAccess, "inventory").filter(
+        (company) => companyKeyFromRecord(company) !== "shmp",
+      ),
     [companies, user?.customAccess],
   );
+
+  function onCompanyChange(value: string) {
+    const nextKey = categoryKeyForCompany(value, companies);
+    const allowed = inventoryCategoriesForCompany(groups, nextKey);
+    setForm((current) => {
+      const group = allowed.find(
+        (item) =>
+          item.masterCategoryId === current.category ||
+          item.name === current.category,
+      );
+      const subStillThere = group?.items.some(
+        (item) => (item._id || item.subCategory) === current.subCategory,
+      );
+      return {
+        ...current,
+        company: value,
+        category: group ? current.category : "",
+        subCategory: group && subStillThere ? current.subCategory : "",
+      };
+    });
+  }
 
   function onMasterChange(value: string) {
     setForm((current) => ({
@@ -487,15 +554,50 @@ export function ProductForm({
           onChange={(e) => setForm({ ...form, barCode: e.target.value })}
         />
         <SelectField
+          label="Company"
+          required
+          disabled={loadingCompanies}
+          value={form.company}
+          onChange={onCompanyChange}
+        >
+          <option value="">
+            {loadingCompanies ? "Loading companies…" : "Select company"}
+          </option>
+          {form.company &&
+          !user?.customAccess &&
+          !companies.some((company) => company._id === form.company) ? (
+            <option value={form.company}>Current company</option>
+          ) : null}
+          {companyOptions.map((company) => (
+            <option key={company._id} value={company._id}>
+              {displayCompanyName(company)}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
           label="Category"
           required
+          disabled={!form.company || loadingCategories}
           value={form.category}
           onChange={onMasterChange}
         >
           <option value="">
-            {loadingCategories ? "Loading categories…" : "Select category"}
+            {loadingCategories
+              ? "Loading categories…"
+              : form.company
+                ? categoryOptions.length === 0
+                  ? "No categories for this company"
+                  : "Select category"
+                : "Select a company first"}
           </option>
-          {groups.map((group) => (
+          {form.category &&
+          !categoryOptions.some(
+            (group) =>
+              (group.masterCategoryId || group.name) === form.category,
+          ) ? (
+            <option value={form.category}>Current category</option>
+          ) : null}
+          {categoryOptions.map((group) => (
             <option
               key={group.masterCategoryId || group.name}
               value={group.masterCategoryId || group.name}
@@ -532,27 +634,6 @@ export function ProductForm({
               value={item._id || item.subCategory}
             >
               {item.subCategory || "Sub category"}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Company"
-          required
-          disabled={loadingCompanies}
-          value={form.company}
-          onChange={(value) => setForm({ ...form, company: value })}
-        >
-          <option value="">
-            {loadingCompanies ? "Loading companies…" : "Select company"}
-          </option>
-          {form.company &&
-          !user?.customAccess &&
-          !companies.some((company) => company._id === form.company) ? (
-            <option value={form.company}>Current company</option>
-          ) : null}
-          {companyOptions.map((company) => (
-            <option key={company._id} value={company._id}>
-              {displayCompanyName(company)}
             </option>
           ))}
         </SelectField>

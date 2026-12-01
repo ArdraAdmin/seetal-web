@@ -182,6 +182,29 @@ export function mergeCategoryGroups(
  * Company pages show a main category when it belongs to that company,
  * and any of its subcategories that belong there.
  */
+/**
+ * Inventory pickers list a company's own categories and the subcategories
+ * that belong to that company. An unknown company has none.
+ */
+export function inventoryCategoriesForCompany(
+  groups: CategoryGroup[],
+  company: string | null | undefined,
+): CategoryGroup[] {
+  const key = String(company ?? "")
+    .trim()
+    .toLowerCase();
+  if (!(CATEGORY_COMPANY_KEYS as readonly string[]).includes(key)) return [];
+  const companyKey = key as CategoryCompanyKey;
+  return groups
+    .filter((group) => categoryCompany(group.company) === companyKey)
+    .map((group) => ({
+      ...group,
+      items: group.items.filter(
+        (item) => categoryCompany(item.company) === companyKey,
+      ),
+    }));
+}
+
 export function filterCategoryGroupsByCompany(
   groups: CategoryGroup[],
   company: CategoryCompanyKey | null,

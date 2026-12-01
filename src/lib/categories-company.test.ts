@@ -5,6 +5,7 @@ import {
   categoryChoiceForCompany,
   categoryCompany,
   filterCategoryGroupsByCompany,
+  inventoryCategoriesForCompany,
   mergeCategoryGroups,
   type CategoryGroup,
 } from "./categories.ts";
@@ -93,6 +94,69 @@ describe("mergeCategoryGroups", () => {
     assert.equal(merged[0]?.company, "shlaxmi");
     assert.equal(merged[0]?.items[0]?.company, "stl");
     assert.equal(merged[0]?.items[1]?.company, "sarvah");
+  });
+});
+
+describe("inventoryCategoriesForCompany", () => {
+  const groups = mergeCategoryGroups(
+    [
+      {
+        name: "Educational Items",
+        masterCategoryId: "0001",
+        awsMasterCatDir: "EducationalItems",
+        items: [
+          { _id: "books", subCategory: "Books" },
+          { _id: "kettle", subCategory: "Kettle", company: "shlaxmi" },
+        ],
+      },
+      {
+        name: "Electronics & Hardware",
+        masterCategoryId: "0010",
+        awsMasterCatDir: "ElectronicsHardware",
+        company: "shlaxmi",
+        items: [
+          { _id: "kettles", subCategory: "Kettles", company: "shlaxmi" },
+          { _id: "cables", subCategory: "Cables" },
+        ],
+      },
+    ],
+    [
+      { masterCategoryId: "0001", masterCategoryName: "Educational Items" },
+      {
+        masterCategoryId: "0010",
+        masterCategoryName: "Electronics & Hardware",
+        company: "shlaxmi",
+      },
+    ],
+  );
+
+  it("shows SH Lakshmi categories and their SH Lakshmi subcategories", () => {
+    const visible = inventoryCategoriesForCompany(groups, "shlaxmi");
+    assert.deepEqual(
+      visible.map((group) => group.name),
+      ["Electronics & Hardware"],
+    );
+    assert.deepEqual(
+      visible[0]?.items.map((item) => item.subCategory),
+      ["Kettles"],
+    );
+  });
+
+  it("shows STL categories when STL is selected", () => {
+    const visible = inventoryCategoriesForCompany(groups, "stl");
+    assert.deepEqual(
+      visible.map((group) => group.name),
+      ["Educational Items"],
+    );
+    assert.deepEqual(
+      visible[0]?.items.map((item) => item.subCategory),
+      ["Books"],
+    );
+  });
+
+  it("shows nothing until a known company is selected", () => {
+    assert.deepEqual(inventoryCategoriesForCompany(groups, null), []);
+    assert.deepEqual(inventoryCategoriesForCompany(groups, "shmp"), []);
   });
 });
 
