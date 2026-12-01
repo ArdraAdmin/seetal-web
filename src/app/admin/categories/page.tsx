@@ -170,7 +170,7 @@ export function CategoriesView({
   const subCount = scoped.reduce((sum, group) => sum + group.items.length, 0);
   const pageCompany = companyKey ?? "stl";
   const masterOptions = useMemo(() => {
-    const source = masters.length > 0 ? masters : groups;
+    const source = listedMasters(masters, groups);
     return categoriesForCompany(source, form.company)
       .slice()
       .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b)));
@@ -635,6 +635,14 @@ function asManagerId(value: CategoryRecord["categoryManager"]) {
   return value._id || "";
 }
 
+function listedMasters(
+  masters: MasterCategoryRecord[],
+  groups: CategoryGroup[],
+): Array<MasterCategoryRecord | CategoryGroup> {
+  if (masters.length > 0) return masters;
+  return groups;
+}
+
 function categoryLabel(item: CategoryGroup | MasterCategoryRecord) {
   if ("masterCategoryName" in item && item.masterCategoryName) {
     return item.masterCategoryName;
@@ -650,7 +658,7 @@ function alignMaster(
   masters: MasterCategoryRecord[],
   groups: CategoryGroup[],
 ) {
-  const source = masters.length > 0 ? masters : groups;
+  const source = listedMasters(masters, groups);
   const chosen = categoryChoiceForCompany(source, company, preferredId);
   return {
     company,

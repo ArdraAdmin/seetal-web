@@ -9,8 +9,8 @@ import {
   type LiveFix,
 } from "@/lib/live-location";
 
-let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
-let firstWaitTimer: ReturnType<typeof setTimeout> | null = null;
+let heartbeatTimer: number | null = null;
+let firstWaitTimer: number | null = null;
 let watchId: number | null = null;
 let trackingUserId: string | null = null;
 let pendingFix: LiveFix | null = null;
