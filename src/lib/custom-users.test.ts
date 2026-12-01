@@ -388,4 +388,47 @@ describe("custom user access", () => {
     assert.equal(fromShmp?.selling?.actions.delete, false);
     assert.deepEqual(fromShmp?.selling?.drivers, { mode: "selected", ids: ["d1"] });
   });
+
+  it("opens biometric devices only when that permission is on", () => {
+    const denied = readCustomAccess({
+      companies: ["shmp"],
+      modules: { shmp: ["attendance"] },
+      explicit: true,
+      permissions: {
+        version: 1,
+        shmp: {
+          attendance: {
+            users: { mode: "all" },
+            attendance: { create: false, read: true, update: false, delete: false },
+            fines: { create: false, read: false, update: false, delete: false },
+            editExisting: false,
+            devices: false,
+          },
+        },
+      },
+    });
+    assert.ok(denied);
+    assert.equal(canCustomUserAccessPath(denied, "/shmp/biometric"), false);
+    assert.equal(canCustomUserAccessPath(denied, "/admin/biometric"), false);
+    const allowed = readCustomAccess({
+      companies: ["shmp"],
+      modules: { shmp: ["attendance"] },
+      explicit: true,
+      permissions: {
+        version: 1,
+        shmp: {
+          attendance: {
+            users: { mode: "all" },
+            attendance: { create: false, read: true, update: false, delete: false },
+            fines: { create: false, read: false, update: false, delete: false },
+            editExisting: false,
+            devices: true,
+          },
+        },
+      },
+    });
+    assert.ok(allowed);
+    assert.equal(canCustomUserAccessPath(allowed, "/shmp/biometric"), true);
+    assert.equal(canCustomUserAccessPath(allowed, "/shmp/attendance"), true);
+  });
 });

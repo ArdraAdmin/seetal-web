@@ -140,6 +140,7 @@ export function formatCheckIn(value?: string | null) {
   if (!value) return null;
   try {
     return new Date(value).toLocaleTimeString([], {
+      timeZone: "Asia/Dubai",
       hour: "2-digit",
       minute: "2-digit",
     });

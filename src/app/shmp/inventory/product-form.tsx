@@ -1,18 +1,21 @@
 "use client";
 
-import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { companyLabel, type CompanyRecord } from "@/lib/api";
 import type { CategoryGroup } from "@/lib/categories";
 import {
   baseItemCodeOf,
   isStlCompanyLabel,
   SHMP_OWN_SOURCE,
+  shmpPackStock,
+  type PackStockProduct,
   type ShmpInventoryProduct,
   type ShmpStore,
 } from "@/lib/shmp-api";
 import { resolveShmpInventoryCategory } from "@/lib/shmp-category-groups";
 import { useAuth } from "@/components/AuthProvider";
 import { portalFieldVisible } from "@/lib/custom-users";
+import { SearchableSelect } from "@/components/SearchableSelect";
 import { FieldLabel, TextField } from "@/components/ui";
 import {
   CARTON_RATIO_HINT,
@@ -24,7 +27,9 @@ import {
   parseRequiredPackingCount,
   PACKING_INNERS_HINT,
   PACKING_LABELS_HINT,
+  PACKING_MASTER_HINT,
   PACKING_OUTERS_HINT,
+  selectedPackStockMasterId,
   SELLING_PRICE_UNITS,
   SHMP_UNITS,
   UNIT_RATIO_HINT,
@@ -56,6 +61,7 @@ export type ProductFormState = {
   packingLabels: string;
   packingInners: string;
   packingOuters: string;
+  packStockMaster: string;
   amountInUnits: string;
   sellingPrice: string;
   sellingPriceUnit: string;
@@ -85,6 +91,7 @@ export const EMPTY_FORM: ProductFormState = {
   packingLabels: "",
   packingInners: "",
   packingOuters: "",
+  packStockMaster: "",
   amountInUnits: "0",
   sellingPrice: "0",
   sellingPriceUnit: "",
@@ -263,6 +270,10 @@ export function formFromProduct(
     packingLabels: packingCountFromProduct(product.packingLabels),
     packingInners: packingCountFromProduct(product.packingInners),
     packingOuters: packingCountFromProduct(product.packingOuters),
+    packStockMaster: selectedPackStockMasterId(
+      product._id,
+      product.packStockMaster,
+    ),
     amountInUnits: String(amountInUnits),
     sellingPrice: String(product.sellingPrice ?? 0),
     sellingPriceUnit: String(product.sellingPriceUnit ?? ""),
@@ -643,6 +654,7 @@ export function buildPayload(
       packingLabels: labels.value,
       packingInners: inners.value,
       packingOuters: outers.value,
+      packStockMaster: form.packStockMaster.trim(),
       ratio,
       amountInUnits: Number(form.amountInUnits) || 0,
       sellingPrice: Number(form.sellingPrice) || 0,
@@ -669,6 +681,8 @@ export function ProductFields({
   stores,
   loadingCategories,
   loadingCompanies,
+  productId = "",
+  packStockMasterLabel = "",
 }: {
   form: ProductFormState;
   setForm: Dispatch<SetStateAction<ProductFormState>>;
@@ -677,10 +691,46 @@ export function ProductFields({
   stores: ShmpStore[];
   loadingCategories: boolean;
   loadingCompanies: boolean;
+  productId?: string;
+  packStockMasterLabel?: string;
 }) {
   const { user } = useAuth();
   const showPrice = portalFieldVisible(user?.customAccess, "shmp", "inventory", "selling-price");
   const showQty = portalFieldVisible(user?.customAccess, "shmp", "inventory", "quantity");
+  const [masters, setMasters] = useState<PackStockProduct[]>([]);
+  const [mastersLoading, setMastersLoading] = useState(false);
+  const [mastersError, setMastersError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const companyId = form.company;
+    if (!companyId) {
+      setMasters([]);
+      setMastersError(null);
+      setMastersLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setMastersLoading(true);
+    void shmpPackStock(companyId)
+      .then((next) => {
+        if (cancelled) return;
+        setMasters(next.products);
+        setMastersError(null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setMasters([]);
+        setMastersError(
+          err instanceof Error ? err.message : "Could not load RM masters",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setMastersLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [form.company]);
   const selectedGroup = useMemo(
     () =>
       groups.find(
@@ -705,6 +755,27 @@ export function ProductFields({
     () => companies.filter((company) => !isStlCompanyLabel(company)),
     [companies],
   );
+
+  const masterOptions = useMemo(() => {
+    const rows = masters
+      .filter((master) => master._id !== productId)
+      .map((master) => ({
+        id: master._id,
+        label: master.itemName || master.itemRef || "Product",
+        searchText: master.itemRef || "",
+      }));
+    if (
+      form.packStockMaster &&
+      !rows.some((row) => row.id === form.packStockMaster)
+    ) {
+      rows.unshift({
+        id: form.packStockMaster,
+        label: packStockMasterLabel || "Selected RM master",
+        searchText: packStockMasterLabel,
+      });
+    }
+    return rows;
+  }, [form.packStockMaster, masters, packStockMasterLabel, productId]);
 
   return (
     <div className="space-y-6">
@@ -980,12 +1051,30 @@ export function ProductFields({
 
       <div className="space-y-3 border-t border-line pt-4">
         <div>
-          <h3 className="text-sm font-semibold text-ink">Packing</h3>
+          <h3 className="text-sm font-semibold text-ink">Packing per carton</h3>
           <p className="text-xs text-slate-500">
-            Required packing counts for this item. Hover the info icons for
-            what each field means.
+            Counts for one carton of this item. A label check deducts them from
+            the RM master below.
           </p>
         </div>
+        <SearchableSelect
+          label="RM master"
+          optional
+          disabled={!form.company || mastersLoading}
+          value={form.packStockMaster}
+          placeholder={
+            mastersLoading ? "Loading RM masters…" : "Search RM masters"
+          }
+          emptyOption={{ id: "", label: "This item" }}
+          options={masterOptions}
+          onChange={(packStockMaster) =>
+            setForm((prev) => ({ ...prev, packStockMaster }))
+          }
+        />
+        <p className="text-xs text-slate-500">{PACKING_MASTER_HINT}</p>
+        {mastersError ? (
+          <p className="text-xs text-red-700">{mastersError}</p>
+        ) : null}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <TextField
             label="Labels"

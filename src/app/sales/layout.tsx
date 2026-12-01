@@ -12,7 +12,8 @@ import {
 } from "@/lib/api";
 import {
   promptEnableLocationOnce,
-  resumeTrackingIfCheckedIn,
+  startLocationHeartbeat,
+  stopLocationHeartbeat,
 } from "@/lib/sales-location";
 import {
   hasSelectedSalesCompany,
@@ -85,6 +86,12 @@ export default function SalesLayout({
   }, [user?.id, user?.role, refreshAttendance]);
 
   useEffect(() => {
+    if (!user?.id || user.role !== "Sales") return;
+    startLocationHeartbeat(user.id);
+    return () => stopLocationHeartbeat();
+  }, [user?.id, user?.role]);
+
+  useEffect(() => {
     if (!user?.id || user.role !== "Sales" || !hasInventory || !checkedIn) return;
     const userId = user.id;
     function sync() {
@@ -93,7 +100,6 @@ export default function SalesLayout({
     }
     sync();
     void promptEnableLocationOnce();
-    void resumeTrackingIfCheckedIn(userId);
     window.addEventListener("focus", sync);
     window.addEventListener("online", sync);
     const onVisible = () => {

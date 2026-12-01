@@ -10,7 +10,7 @@ import {
   type HrStaff,
 } from "@/lib/stl-features-api";
 import { HR_SHIFTS, hrShiftOptionLabel, normalizeHrShift, type HrShiftId } from "@/lib/hr-shift";
-import { shmpActionOn } from "@/lib/shmp-permissions";
+import { canUpdateHrShift } from "@/lib/shmp-permissions";
 import { useAuth } from "@/components/AuthProvider";
 import { portalFieldVisible } from "@/lib/custom-users";
 import { useToast } from "@/components/Toast";
@@ -56,7 +56,7 @@ export default function ShmpHrPage() {
   const { toast } = useToast();
   const { user } = useAuth();
   const supervisor = isSupervisor(user);
-  const canEditShift = shmpActionOn(user?.customAccess, "hr", "update");
+  const canEditShift = canUpdateHrShift(user);
   const show = (fieldId: string) =>
     portalFieldVisible(user?.customAccess, "shmp", "hr", fieldId);
   const [staff, setStaff] = useState<HrRow[]>([]);
@@ -214,13 +214,17 @@ export default function ShmpHrPage() {
                 <tr key={`${s.kind}-${s.id}`}>
                   <td className="px-4 py-2 tabular-nums text-slate-500">{index + 1}</td>
                   <td className="px-4 py-2">
-                    <button
-                      type="button"
-                      className="text-left font-medium text-brand-dark underline"
-                      onClick={() => setViewingId(s.id)}
-                    >
-                      {s.name}
-                    </button>
+                    {supervisor ? (
+                      <span className="font-medium text-ink">{s.name}</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="text-left font-medium text-brand-dark underline"
+                        onClick={() => setViewingId(s.id)}
+                      >
+                        {s.name}
+                      </button>
+                    )}
                   </td>
                   <td className="px-4 py-2">{s.role}</td>
                   <td className="px-4 py-2">
@@ -252,12 +256,14 @@ export default function ShmpHrPage() {
                   ) : null}
                   <td className="px-4 py-2 text-right">
                     <div className="flex justify-end gap-3">
-                      <Link
-                        href={personHref(s.kind, s.id)}
-                        className="font-medium text-brand-dark underline"
-                      >
-                        Edit
-                      </Link>
+                      {!supervisor ? (
+                        <Link
+                          href={personHref(s.kind, s.id)}
+                          className="font-medium text-brand-dark underline"
+                        >
+                          Edit
+                        </Link>
+                      ) : null}
                       {s.kind === "staff" && !supervisor ? (
                         <button
                           type="button"

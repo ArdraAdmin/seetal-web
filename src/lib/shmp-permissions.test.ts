@@ -4,7 +4,9 @@ import {
   canEditShmpOrder,
   canRmStockIn,
   canRmStockOut,
+  canSeeBiometricDevices,
   canSeeShmpOrderValue,
+  canUpdateHrShift,
   canViewRmStore,
   catalogItemAllowed,
   grantWhenEnabled,
@@ -110,6 +112,9 @@ describe("SHMP permission grants", () => {
     const hr = grantWhenEnabled("hr");
     assert.equal("actions" in hr && hr.actions.read, true);
     assert.equal("actions" in hr && hr.actions.create, false);
+    assert.equal("updateShift" in hr && hr.updateShift, false);
+    const attendance = grantWhenEnabled("attendance");
+    assert.equal("devices" in attendance && attendance.devices, false);
     const approvals = grantWhenEnabled("approvals");
     assert.equal("approve" in approvals && approvals.approve, false);
     assert.equal("read" in approvals && approvals.read, true);
@@ -380,5 +385,88 @@ describe("SHMP permission grants", () => {
         },
       },
     }), false);
+  });
+
+  it("keeps shift updates and biometric devices off until granted", () => {
+    const saved = sanitizeShmpPermissions({
+      version: 1,
+      shmp: {
+        hr: {
+          actions: { create: false, read: true, update: true, delete: false },
+          fields: { email: true },
+          users: { mode: "all" },
+          updateShift: true,
+        },
+        attendance: {
+          users: { mode: "all" },
+          attendance: { create: false, read: true, update: false, delete: false },
+          fines: { create: false, read: false, update: false, delete: false },
+          editExisting: false,
+          devices: false,
+        },
+      },
+    });
+    assert.equal(saved.ok, true);
+    if (!saved.ok) return;
+    const access = {
+      companies: ["shmp"],
+      modules: { shmp: ["hr", "attendance"] },
+      explicit: true,
+      permissions: saved.permissions,
+    };
+    assert.equal(shmpActionOn(access, "hr", "updateShift"), true);
+    assert.equal(shmpActionOn(access, "hr", "update"), true);
+    assert.equal(canUpdateHrShift({ role: "Admin", customAccess: access }), true);
+    assert.equal(shmpActionOn(access, "attendance", "devices"), false);
+    assert.equal(canSeeBiometricDevices({ role: "Admin", customAccess: access }), false);
+    assert.equal(canUpdateHrShift({ role: "Supervisor" }), true);
+    assert.equal(canSeeBiometricDevices({ role: "Supervisor" }), true);
+    assert.equal(canSeeBiometricDevices({ role: "Admin" }), true);
+
+    const withheld = sanitizeShmpPermissions({
+      version: 1,
+      shmp: {
+        hr: {
+          actions: { read: true },
+          fields: {},
+          users: { mode: "all" },
+        },
+      },
+    });
+    assert.equal(withheld.ok, true);
+    if (!withheld.ok) return;
+    assert.equal(withheld.permissions.shmp.hr?.updateShift, false);
+    const legacy = {
+      companies: ["shmp"],
+      modules: { shmp: ["hr", "attendance"] },
+    };
+    assert.equal(shmpActionOn(legacy, "hr", "updateShift"), true);
+    assert.equal(shmpActionOn(legacy, "attendance", "devices"), true);
+
+    const older = {
+      companies: ["shmp"],
+      modules: { shmp: ["hr", "attendance"] },
+      explicit: true,
+      permissions: {
+        version: 1 as const,
+        shmp: {
+          hr: {
+            actions: { create: false, read: true, update: true, delete: false },
+            fields: {},
+            users: { mode: "all" as const },
+          },
+          attendance: {
+            users: { mode: "all" as const },
+            fines: { create: false, read: false, update: false, delete: false },
+            attendance: { create: false, read: true, update: false, delete: false },
+            editExisting: false,
+          },
+        },
+      },
+    };
+    assert.equal(shmpActionOn(older, "hr", "updateShift"), true);
+    assert.equal(shmpActionOn(older, "attendance", "devices"), true);
+    assert.equal(permissionsForEditor(older).shmp.hr?.updateShift, true);
+    assert.equal(permissionsForEditor(older).shmp.attendance?.devices, true);
   });
 });

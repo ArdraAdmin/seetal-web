@@ -157,6 +157,8 @@ export interface Product {
   barcode?: string;
   unit?: string;
   ratio?: number;
+  /** Sets, boxes, or pieces in one outer carton. Order value uses this, not pieces per carton. */
+  cartonRatioValue?: number;
   sellingPrice?: number;
   currentStorePrice?: number;
   isDisplay?: boolean;
@@ -194,7 +196,10 @@ export interface SalesCartLine {
   itemName: string;
   itemRef: string;
   unit: string;
+  /** Pieces per carton. Used for stock and piece quantity, not order value. */
   ratio: number;
+  /** Carton ratio used to price a carton line. Falls back to `ratio` when unset. */
+  cartonRatioValue?: number;
   storeCost: number;
   /** Catalog / original unit price when the line was added. */
   catalogStoreCost: number;
@@ -403,7 +408,15 @@ export type ApprovalStatus = "none" | "pending" | "approved" | "rejected";
 export interface ApprovalLineItem {
   product?:
     | string
-    | { _id?: string; itemName?: string; itemRef?: string; sellingPrice?: number; unit?: string };
+    | {
+        _id?: string;
+        itemName?: string;
+        itemRef?: string;
+        sellingPrice?: number;
+        unit?: string;
+        ratio?: number;
+        cartonRatioValue?: number;
+      };
   categoryId?: string;
   storeCost?: number;
   catalogStoreCost?: number;

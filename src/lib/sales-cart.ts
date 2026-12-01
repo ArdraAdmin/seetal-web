@@ -94,12 +94,15 @@ export function cartLineFromProduct(
   const masterCategoryId = productMasterCategoryId(product);
   if (!productId || !categoryId) return null;
   const unitPrice = productUnitPrice(product);
+  const cartonRatio = Number(product.cartonRatioValue);
   return {
     productId,
     itemName: product.itemName || product.itemRef || "Product",
     itemRef: product.itemRef || "",
     unit: productUnit(product),
     ratio: productRatio(product),
+    cartonRatioValue:
+      Number.isFinite(cartonRatio) && cartonRatio > 0 ? cartonRatio : undefined,
     storeCost: unitPrice,
     catalogStoreCost: unitPrice,
     quantityReq: quantity,

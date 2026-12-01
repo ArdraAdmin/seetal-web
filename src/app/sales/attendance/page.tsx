@@ -24,7 +24,6 @@ import {
   captureCheckInLocation,
   getCurrentPosition,
   startLocationHeartbeat,
-  stopLocationHeartbeat,
 } from "@/lib/sales-location";
 
 type LeaveBalance = NonNullable<
@@ -71,11 +70,7 @@ export default function SalesAttendancePage() {
       setAttendance(data.attendance);
       setCheckedIn(!!data.checkedIn);
       setCheckedOut(!!data.checkedOut);
-      if (data.checkedIn && !data.checkedOut) {
-        await startLocationHeartbeat(user.id);
-      } else {
-        stopLocationHeartbeat();
-      }
+      startLocationHeartbeat(user.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load attendance");
     } finally {
@@ -135,7 +130,6 @@ export default function SalesAttendancePage() {
         accuracy: pos?.accuracy,
         report: trimmed,
       });
-      stopLocationHeartbeat();
       setShowCheckoutForm(false);
       setReport("");
       toast("Checked out successfully", "success");

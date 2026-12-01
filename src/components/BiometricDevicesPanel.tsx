@@ -11,7 +11,7 @@ import {
   PageHeader,
   SecondaryButton,
 } from "@/components/ui";
-import { isAdmin, isSupervisor } from "@/lib/auth";
+import { canSeeBiometricDevices } from "@/lib/shmp-permissions";
 import type { BiometricPortal } from "@/lib/biometric-devices";
 import {
   getBiometricDevices,
@@ -33,7 +33,7 @@ export function BiometricDevicesPanel({
   attendanceHref: string;
 }) {
   const { user } = useAuth();
-  const allowed = isAdmin(user) || isSupervisor(user);
+  const allowed = canSeeBiometricDevices(user);
   const [devices, setDevices] = useState<BiometricDeviceRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +62,7 @@ export function BiometricDevicesPanel({
     return (
       <div className="space-y-4">
         <PageHeader title="Biometric devices" />
-        <ErrorState message="Only admins and supervisors can manage biometric devices." />
+        <ErrorState message="You do not have permission to view biometric devices." />
       </div>
     );
   }

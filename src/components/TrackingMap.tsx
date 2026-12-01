@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { TrackingLocation } from "@/lib/api";
 import {
   SALES_MAP_FOCUS_ZOOM,
+  isRecentLocation,
   locationKey,
   nextCameraAction,
 } from "@/lib/sales-map";
@@ -79,8 +80,8 @@ function escapeHtml(value: string) {
     .replace(/"/g, "&quot;");
 }
 
-function pinIconUrl(pin: number, selected: boolean) {
-  const fill = selected ? "#1d4ed8" : "#dc2626";
+function pinIconUrl(pin: number, selected: boolean, fresh: boolean) {
+  const fill = selected ? "#1d4ed8" : fresh ? "#dc2626" : "#94a3b8";
   const label = String(pin);
   const fontSize = label.length > 1 ? 11 : 13;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="52" viewBox="0 0 40 52"><path fill="${fill}" d="M20 51s16-15.4 16-29A16 16 0 1 0 4 22c0 13.6 16 29 16 29z"/><circle cx="20" cy="20" r="11" fill="#fff"/><text x="20" y="24.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="${fontSize}" font-weight="700" fill="${fill}">${label}</text></svg>`;
@@ -157,12 +158,13 @@ export function TrackingMap({
       const position = { lat: loc.lat, lng: loc.lng };
       const key = locationKey(loc);
       const selected = key === selectedKey;
+      const fresh = isRecentLocation(loc.updatedAt);
       const marker = new g.maps.Marker({
         map,
         position,
         title: `${loc.pin}. ${loc.name || "Salesman"}`,
         icon: {
-          url: pinIconUrl(loc.pin, selected),
+          url: pinIconUrl(loc.pin, selected, fresh),
           scaledSize: new g.maps.Size(40, 52),
           anchor: new g.maps.Point(20, 50),
         },

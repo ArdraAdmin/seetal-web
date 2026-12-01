@@ -115,7 +115,9 @@ export default function ShmpOrderEditPage() {
     );
     setPayable(
       String(
-        order.payableAmount != null ? order.payableAmount : computed.toFixed(2),
+        order.payableEdited && order.payableAmount != null
+          ? order.payableAmount
+          : computed.toFixed(2),
       ),
     );
     setPayableTouched(Boolean(order.payableEdited));

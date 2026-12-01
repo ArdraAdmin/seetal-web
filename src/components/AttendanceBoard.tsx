@@ -23,7 +23,7 @@ import {
   type PortalLeaveEntitlement,
 } from "@/lib/stl-features-api";
 import { useAuth } from "@/components/AuthProvider";
-import { shmpActionOn } from "@/lib/shmp-permissions";
+import { canSeeBiometricDevices, shmpActionOn } from "@/lib/shmp-permissions";
 import { useToast } from "@/components/Toast";
 import { isAdmin, isSupervisor } from "@/lib/auth";
 import { MarkAttendanceDialog } from "@/components/MarkAttendanceDialog";
@@ -147,10 +147,12 @@ function fmtAttendanceTime(value?: string | null, timeOnly = false) {
   if (!value) return "-";
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
+  const zone = { timeZone: "Asia/Dubai" };
   if (timeOnly) {
-    return d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    return d.toLocaleTimeString(undefined, { ...zone, hour: "numeric", minute: "2-digit" });
   }
   return d.toLocaleString(undefined, {
+    ...zone,
     month: "short",
     day: "numeric",
     hour: "numeric",
@@ -1725,7 +1727,7 @@ function AttendancePage({
                 <p className="mt-1 text-xs text-slate-500">
                   Biometric marks present when a Biometric ID is set. Manual mark
                   and portal check-in stay available as backup.
-                  {biometricHref ? (
+                  {biometricHref && canSeeBiometricDevices(user) ? (
                     <>
                       {" "}
                       <Link href={biometricHref} className="underline">

@@ -6,11 +6,13 @@ import {
   packedQtyPayload,
   ratioFromApprovalLine,
   shmpEditCartTotals,
+  shmpEditLineAggregate,
   shmpEditLinesFromDetail,
   shmpOrderSectionFromDetail,
   updateShmpEditLine,
   validateShmpEditLines,
 } from "./shmp-order-edit.ts";
+import { computedPayable } from "./sales.ts";
 import type { ApprovalOrder } from "./types.ts";
 
 const order = {
@@ -122,6 +124,39 @@ describe("shmp order edit helpers", () => {
     assert.equal(payload.placeApprovedOrder, true);
     assert.equal(payload.needsApproval, false);
     assert.deepEqual(packedQtyPayload(lines), [{ productId: "p1", completedQty: 1 }]);
+  });
+
+  it("prices carton lines from carton ratio, not unit ratio", () => {
+    const lines = shmpEditLinesFromDetail({
+      order: {
+        ...order,
+        isVat: true,
+        productDetails: [
+          {
+            product: {
+              _id: "p1",
+              itemName: "Jar",
+              itemRef: "J1",
+              unit: "Sets",
+              ratio: 160,
+              cartonRatioValue: 16,
+              sellingPrice: 6.95,
+            },
+            categoryId: "cat1",
+            storeCost: 6.95,
+            catalogStoreCost: 6.95,
+            quantityReq: 50,
+            unitReq: "CARTONS",
+          },
+        ],
+      },
+      lines: [],
+    });
+    assert.equal(lines[0].ratio, 160);
+    assert.equal(lines[0].cartonRatioValue, 16);
+    assert.equal(shmpEditLineAggregate(lines[0]), 5560);
+    assert.equal(shmpEditCartTotals(lines).totalCost, 5560);
+    assert.equal(computedPayable(5560, 0, true), 5838);
   });
 
   it("adds a catalog product onto the edit lines", () => {

@@ -55,6 +55,14 @@ import {
   type ProductFormState,
 } from "../product-form";
 
+function rmMasterLabel(product: ShmpInventoryProduct) {
+  const raw = product.packStockMaster;
+  if (!raw) return "This item";
+  if (typeof raw === "string") return "Selected RM master";
+  const name = raw.itemName || "Selected RM master";
+  return raw.itemRef ? `${name} · ${raw.itemRef}` : name;
+}
+
 function formatWhen(value?: string) {
   if (!value) return "—";
   const date = new Date(value);
@@ -284,6 +292,15 @@ function InventoryItemDetail() {
               stores={stores}
               loadingCategories={loadingCategories}
               loadingCompanies={loadingCompanies}
+              productId={product._id}
+              packStockMasterLabel={
+                product.packStockMaster &&
+                typeof product.packStockMaster === "object"
+                  ? [product.packStockMaster.itemName, product.packStockMaster.itemRef]
+                      .filter(Boolean)
+                      .join(" · ")
+                  : ""
+              }
             />
             <div className="flex flex-wrap gap-2">
               <PrimaryButton type="submit" disabled={saving}>
@@ -365,13 +382,17 @@ function InventoryItemDetail() {
                 label="Pieces per carton"
                 value={product.ratio}
               />
-              <DetailField label="Labels" value={product.packingLabels} />
+              <DetailField label="RM master" value={rmMasterLabel(product)} />
               <DetailField
-                label="Inners (Boxes)"
+                label="Labels per carton"
+                value={product.packingLabels}
+              />
+              <DetailField
+                label="Inners (Boxes) per carton"
                 value={product.packingInners}
               />
               <DetailField
-                label="Outers (Cartons)"
+                label="Outers (Cartons) per carton"
                 value={product.packingOuters}
               />
               {showPrice ? (

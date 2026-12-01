@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { HrProfileFields, type HrFieldVisibility } from "@/components/HrProfileFields";
 import { portalFieldVisible, type CustomAccess, type PortalSide } from "@/lib/custom-users";
-import { shmpActionOn, shmpFieldOn } from "@/lib/shmp-permissions";
+import { canUpdateHrShift, shmpActionOn, shmpFieldOn } from "@/lib/shmp-permissions";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { HrLedgerCard } from "@/components/HrLedgerCard";
 import { SalaryIncrementCard } from "@/components/SalaryIncrementCard";
@@ -67,6 +67,7 @@ export function HrStaffEditor({ scope }: { scope: "stl" | "shmp" }) {
   const { toast } = useToast();
   const shown = hrFieldsFor(user?.customAccess, scope === "stl" ? "selling" : "shmp");
   const shmpHr = scope === "shmp";
+  const canEditShift = canUpdateHrShift(user);
   const canCreate = !shmpHr || shmpActionOn(user?.customAccess, "hr", "create");
   const canUpdate = !shmpHr || shmpActionOn(user?.customAccess, "hr", "update");
   const canDelete = !shmpHr || shmpActionOn(user?.customAccess, "hr", "delete");
@@ -165,7 +166,7 @@ export function HrStaffEditor({ scope }: { scope: "stl" | "shmp" }) {
           joiningDate,
           linkedUserId: linkedUserId || undefined,
           biometricUserId: biometricUserId.trim() || undefined,
-          ...(shmpHr ? { shift } : {}),
+          ...(shmpHr && canEditShift ? { shift } : {}),
           hrProfile,
         });
         toast("Staff record added", "success");
@@ -179,7 +180,7 @@ export function HrStaffEditor({ scope }: { scope: "stl" | "shmp" }) {
         joiningDate,
         linkedUserId: linkedUserId || null,
         biometricUserId: biometricUserId.trim(),
-        ...(shmpHr ? { shift } : {}),
+        ...(shmpHr && canEditShift ? { shift } : {}),
         enforceDocuments: true,
       });
       toast("Staff record saved", "success");
@@ -247,8 +248,9 @@ export function HrStaffEditor({ scope }: { scope: "stl" | "shmp" }) {
               <label className="block space-y-1.5">
                 <span className="text-[13px] font-medium text-slate-700">Shift</span>
                 <select
-                  className="min-h-10 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-1 focus:ring-brand"
+                  className="min-h-10 w-full rounded-lg border border-line bg-white px-3 py-2 text-sm outline-none focus:border-brand focus:ring-1 focus:ring-brand disabled:bg-[#f7f5f0]"
                   value={shift}
+                  disabled={!canEditShift}
                   onChange={(event) => setShift(event.target.value as HrShiftId | "")}
                 >
                   <option value="">Select shift</option>

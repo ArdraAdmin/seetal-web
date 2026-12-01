@@ -14,7 +14,9 @@ import {
 import {
   SALES_MAP_REFRESH_MS,
   createPinState,
+  isRecentLocation,
   locationKey,
+  salesMapStatus,
   withStablePins,
 } from "@/lib/sales-map";
 import { useAuth } from "@/components/AuthProvider";
@@ -92,7 +94,14 @@ export default function SalesMapPage() {
     if (!canAccess) return;
     void load();
     const id = setInterval(() => void load(true), SALES_MAP_REFRESH_MS);
-    return () => clearInterval(id);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void load(true);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [load, canAccess]);
 
   function openPerson(loc: MapPoint) {
@@ -118,7 +127,7 @@ export default function SalesMapPage() {
     <div>
       <PageHeader
         title="Sales map"
-        subtitle="Checked-in salesmen and where they are."
+        subtitle="Live salesman locations, about once a minute, whether or not they are checked in."
         actions={
           <SecondaryButton type="button" disabled={loading} onClick={() => void load()}>
             Refresh
@@ -133,9 +142,10 @@ export default function SalesMapPage() {
       ) : (
         <>
           <p className="mb-3 text-sm font-medium text-slate-700">
-            {locations.length === 0
-              ? "No checked-in salesmen with a location"
-              : `${locations.length} salesman${locations.length === 1 ? "" : "men"} live`}
+            {salesMapStatus(
+              locations.length,
+              locations.filter((loc) => isRecentLocation(loc.updatedAt)).length,
+            )}
           </p>
           <div ref={mapAnchorRef}>
             <TrackingMap
@@ -147,13 +157,14 @@ export default function SalesMapPage() {
           </div>
           {locations.length === 0 ? (
             <div className="mt-4">
-              <EmptyState title="Waiting for check-ins" />
+              <EmptyState title="No locations yet" />
             </div>
           ) : (
             <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {locations.map((loc) => {
                 const key = locationKey(loc);
                 const selected = key === selectedKey;
+                const fresh = isRecentLocation(loc.updatedAt);
                 return (
                   <button
                     key={key}
@@ -168,7 +179,7 @@ export default function SalesMapPage() {
                   >
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-white ${
-                        selected ? "bg-blue-700" : "bg-red-600"
+                        selected ? "bg-blue-700" : fresh ? "bg-red-600" : "bg-slate-400"
                       }`}
                     >
                       {loc.pin}
@@ -180,8 +191,12 @@ export default function SalesMapPage() {
                       <span className="block truncate text-xs text-slate-500">
                         {loc.email}
                       </span>
-                      <span className="mt-2 block text-xs text-slate-600">
-                        Updated: {fmtTime(loc.updatedAt)}
+                      <span
+                        className={`mt-2 block text-xs ${
+                          fresh ? "text-slate-600" : "text-amber-700"
+                        }`}
+                      >
+                        {fresh ? "Updated" : "Last seen"}: {fmtTime(loc.updatedAt)}
                       </span>
                     </span>
                   </button>

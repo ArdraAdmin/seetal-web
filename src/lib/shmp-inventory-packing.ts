@@ -21,16 +21,19 @@ export const UNIT_RATIO_HINT =
   "How many pieces make up one selling unit. Choose Pcs when you sell loose pieces, Pcs/Set when pieces are sold in sets, or Pcs/Box when pieces are packed in an inner box.";
 
 export const CARTON_RATIO_HINT =
-  "How many pieces, sets, or inner boxes fit in one outer carton. Together with the unit ratio above, this sets pieces per carton for stock and sales.";
+  "How many pieces, sets, or inner boxes fit in one outer carton. Order value is this carton ratio times the unit price times the number of cartons. Stock pieces per carton also include the unit ratio when the carton is packed as sets or boxes.";
 
 export const PACKING_LABELS_HINT =
-  "How many labels are applied when packing this item (for example labels per piece, set, or carton as you use them on the floor).";
+  "How many labels are used for one carton of this item.";
 
 export const PACKING_INNERS_HINT =
-  "How many inner boxes (inners) are packed inside one outer carton for this item.";
+  "How many inner boxes are packed in one carton of this item.";
 
 export const PACKING_OUTERS_HINT =
-  "How many outer cartons make up the packing configuration you track for this item.";
+  "How many outer cartons are counted for one carton of this item.";
+
+export const PACKING_MASTER_HINT =
+  "Label checks deduct this item’s counts from the selected RM master’s stock. Leave this as the item itself to use its own stock.";
 
 export function isShmpUnit(value: string): value is ShmpUnit {
   return (SHMP_UNITS as readonly string[]).includes(value);
@@ -67,9 +70,10 @@ export function normalizeShmpUnit(value: unknown): ShmpUnit | "" {
 }
 
 /**
- * Pieces per carton for stock/sales (`ratio`).
+ * Pieces per carton for stock (`ratio`).
  * - Pcs/Ctn uses the carton count directly.
  * - Sets/Ctn or Box/Ctn multiplies by pieces per set/box when that is set.
+ * Order value does not use this. It uses the carton ratio alone.
  */
 export function derivePiecesPerCarton(
   unitRatioKind: string,
@@ -90,6 +94,22 @@ export function derivePiecesPerCarton(
       ? 1
       : Math.max(unitVal, 1);
   return Math.max(piecesPerInner * cartonVal, 1);
+}
+
+/**
+ * Cartons are priced as unit price × carton ratio × cartons.
+ * Unit ratio stays in pieces-per-carton for stock and is not part of the order total.
+ * Products saved before structured ratios fall back to `ratio`.
+ */
+export function salesCartonRatio(product: {
+  cartonRatioValue?: unknown;
+  ratio?: unknown;
+} | null | undefined): number {
+  const carton = Number(product?.cartonRatioValue);
+  if (Number.isFinite(carton) && carton > 0) return carton;
+  const ratio = Number(product?.ratio);
+  if (Number.isFinite(ratio) && ratio > 0) return ratio;
+  return 0;
 }
 
 export type PackingRatioFields = {
@@ -141,6 +161,25 @@ export function packingRatiosFromProduct(product: PackingRatioFields): {
         ? String(legacyRatio)
         : String(product.cartonRatioValue),
   };
+}
+
+export function packStockMasterId(value: unknown): string {
+  if (!value) return "";
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "object" && "_id" in value) {
+    return String((value as { _id?: unknown })._id ?? "").trim();
+  }
+  return "";
+}
+
+/** Empty when the item uses its own pack stock. */
+export function selectedPackStockMasterId(
+  productId: string,
+  value: unknown,
+): string {
+  const id = packStockMasterId(value);
+  if (!id || (productId && id === productId)) return "";
+  return id;
 }
 
 export function packingCountFromProduct(value: unknown): string {

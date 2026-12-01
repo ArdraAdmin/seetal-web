@@ -16,6 +16,7 @@ export type ShmpStoreInventoryDoc = {
   barcode?: unknown;
   unit?: unknown;
   ratio?: unknown;
+  cartonRatioValue?: unknown;
   sellingPrice?: unknown;
   currentStorePrice?: unknown;
   isDisplay?: unknown;
@@ -163,6 +164,11 @@ export function productFromShmpStoreDoc(
     barcode: doc.barcode ? String(doc.barcode) : undefined,
     unit: doc.unit ? String(doc.unit) : undefined,
     ratio: asNumber(doc.ratio, 1),
+    cartonRatioValue:
+      Number.isFinite(Number(doc.cartonRatioValue)) &&
+      Number(doc.cartonRatioValue) > 0
+        ? Number(doc.cartonRatioValue)
+        : undefined,
     sellingPrice: storePrice || sellingPrice,
     currentStorePrice: storePrice || sellingPrice,
     isDisplay: doc.isDisplay !== false,

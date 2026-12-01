@@ -3,8 +3,10 @@ import { describe, it } from "node:test";
 import {
   SALES_MAP_REFRESH_MS,
   createPinState,
+  isRecentLocation,
   locationKey,
   nextCameraAction,
+  salesMapStatus,
   withStablePins,
 } from "./sales-map.ts";
 
@@ -87,7 +89,30 @@ describe("sales map camera", () => {
     );
   });
 
-  it("refreshes positions every 5 minutes", () => {
-    assert.equal(SALES_MAP_REFRESH_MS, 5 * 60 * 1000);
+  it("refreshes positions every 60 seconds", () => {
+    assert.equal(SALES_MAP_REFRESH_MS, 60 * 1000);
+  });
+});
+
+describe("sales map freshness", () => {
+  const now = Date.parse("2026-11-30T18:00:00.000Z");
+
+  it("counts a fix from the last three minutes as live", () => {
+    assert.equal(
+      isRecentLocation(new Date(now - 90_000).toISOString(), now),
+      true,
+    );
+    assert.equal(
+      isRecentLocation(new Date(now - 4 * 60_000).toISOString(), now),
+      false,
+    );
+    assert.equal(isRecentLocation(undefined, now), false);
+  });
+
+  it("says who is live without hiding older pins", () => {
+    assert.equal(salesMapStatus(0, 0), "No salesman locations yet");
+    assert.equal(salesMapStatus(7, 7), "7 salesmen live");
+    assert.equal(salesMapStatus(1, 1), "1 salesman live");
+    assert.equal(salesMapStatus(7, 2), "2 live now · 7 on the map");
   });
 });

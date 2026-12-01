@@ -34,7 +34,7 @@ import {
 import { BrandLogo } from "./BrandLogo";
 import { useAuth } from "./AuthProvider";
 import { isLabelChecker, isSupervisor } from "@/lib/auth";
-import { shmpNavVisible } from "@/lib/shmp-permissions";
+import { canSeeBiometricDevices, shmpNavVisible } from "@/lib/shmp-permissions";
 import { canLabelCheckerAccessShmpPath } from "@/lib/label-checker-access";
 import { navItemActive } from "@/lib/nav-active";
 import { canSupervisorAccessShmpPath } from "@/lib/supervisor-shmp-access";
@@ -235,6 +235,7 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
     if (item.fullAdminOnly) {
       return user?.role === "Admin" && !user.customAccess;
     }
+    if (item.href === "/shmp/biometric") return canSeeBiometricDevices(user);
     if (supervisor) return canSupervisorAccessShmpPath(item.href);
     if (labelChecker) return canLabelCheckerAccessShmpPath(item.href);
     if (user?.customAccess) {

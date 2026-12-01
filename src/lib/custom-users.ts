@@ -754,6 +754,9 @@ export function customUserRestrictedPath(pathname: string) {
 
 export function canCustomUserAccessPath(access: CustomAccess, pathname: string) {
   if (customUserRestrictedPath(pathname)) return false;
+  if (prefixHit(pathname, "/shmp/biometric") || prefixHit(pathname, "/admin/biometric")) {
+    return shmpActionOn(access, "attendance", "devices");
+  }
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     const item = longestMatch(SELLING_MODULES, pathname);
     return item ? sellingModuleVisible(access, item.id) : false;

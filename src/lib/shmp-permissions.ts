@@ -24,13 +24,21 @@ export type OrderScope =
 export type ShmpGrantMap = {
   dashboard?: { fields: Record<string, boolean> };
   approvals?: { read: boolean; approve: boolean };
-  hr?: { actions: Crud; fields: Record<string, boolean>; users: IdScope };
+  hr?: {
+    actions: Crud;
+    fields: Record<string, boolean>;
+    users: IdScope;
+    /** Change the day/night shift on the HR list. */
+    updateShift: boolean;
+  };
   payroll?: { edit: boolean; fields: Record<string, boolean>; users: IdScope };
   attendance?: {
     users: IdScope;
     fines: Crud;
     attendance: Crud;
     editExisting: boolean;
+    /** Show the biometric devices page. */
+    devices: boolean;
   };
   stores?: {
     actions: Crud;
@@ -190,6 +198,7 @@ export const SHMP_INVENTORY_FIELDS: ShmpField[] = [
   { id: "packingLabels", label: "Labels" },
   { id: "packingInners", label: "Inners (Boxes)" },
   { id: "packingOuters", label: "Outers (Cartons)" },
+  { id: "packStockMaster", label: "RM master" },
   { id: "amountInUnits", label: "Amount in units" },
   { id: "amountInCartons", label: "Amount in cartons" },
   { id: "sellingPrice", label: "Base selling price" },
@@ -394,6 +403,8 @@ export function shmpActionOn(
         uploadImages?: boolean;
         logs?: boolean;
         editExisting?: boolean;
+        updateShift?: boolean;
+        devices?: boolean;
         view?: boolean;
         stockIn?: boolean;
         stockOut?: boolean;
@@ -419,6 +430,12 @@ export function shmpActionOn(
   if (moduleId === "rm" && action === "stockOut") return grant.stockOut === true;
   if (moduleId === "rm") return false;
   if (moduleId === "attendance" && action === "editExisting") return grant.editExisting === true;
+  if (moduleId === "attendance" && action === "devices") {
+    return grant.devices == null ? true : grant.devices === true;
+  }
+  if (moduleId === "hr" && action === "updateShift") {
+    return grant.updateShift == null ? grant.actions?.update === true : grant.updateShift === true;
+  }
   if (moduleId === "dashboard" && action === "read") return true;
   if (moduleId === "production" && action === "read") return true;
   return crudOn(grant.actions, action);
@@ -502,7 +519,9 @@ export function grantWhenEnabled(moduleId: string): ShmpGrantMap[keyof ShmpGrant
   const fields = allFields(moduleId, true);
   if (moduleId === "dashboard") return { fields };
   if (moduleId === "approvals") return { read: true, approve: false };
-  if (moduleId === "hr") return { actions: crud(true, false), fields, users: allScope() };
+  if (moduleId === "hr") {
+    return { actions: crud(true, false), fields, users: allScope(), updateShift: false };
+  }
   if (moduleId === "payroll") return { edit: false, fields, users: allScope() };
   if (moduleId === "attendance") {
     return {
@@ -510,6 +529,7 @@ export function grantWhenEnabled(moduleId: string): ShmpGrantMap[keyof ShmpGrant
       fines: crud(false, false),
       attendance: crud(true, false),
       editExisting: false,
+      devices: false,
     };
   }
   if (moduleId === "stores") {
@@ -550,10 +570,18 @@ function legacyGrant(moduleId: string, access: ShmpAccessLike) {
   const full = crud(true, true);
   if (moduleId === "dashboard") return { fields };
   if (moduleId === "approvals") return { read: true, approve: true };
-  if (moduleId === "hr") return { actions: full, fields, users: allScope() };
+  if (moduleId === "hr") {
+    return { actions: full, fields, users: allScope(), updateShift: true };
+  }
   if (moduleId === "payroll") return { edit: true, fields, users: allScope() };
   if (moduleId === "attendance") {
-    return { users: allScope(), fines: full, attendance: full, editExisting: true };
+    return {
+      users: allScope(),
+      fines: full,
+      attendance: full,
+      editExisting: true,
+      devices: true,
+    };
   }
   if (moduleId === "stores") {
     return { actions: full, fields, block: true, salesmen: allScope() };
@@ -662,6 +690,24 @@ export function fullRmGrant(): RmGrant {
   return { view: true, stockIn: true, stockOut: true };
 }
 
+/**
+ * Older HR grants used Update for shift changes. Older attendance grants
+ * showed biometric devices. A saved true or false replaces that.
+ */
+function withShiftAndDeviceGrants(permissions: ShmpPermissions): ShmpPermissions {
+  const shmp = { ...permissions.shmp };
+  let changed = false;
+  if (shmp.hr && shmp.hr.updateShift == null) {
+    shmp.hr = { ...shmp.hr, updateShift: shmp.hr.actions?.update === true };
+    changed = true;
+  }
+  if (shmp.attendance && shmp.attendance.devices == null) {
+    shmp.attendance = { ...shmp.attendance, devices: true };
+    changed = true;
+  }
+  return changed ? { ...permissions, shmp } : permissions;
+}
+
 /** An enabled RM module without a saved grant still has every RM action. */
 function withRmGrant(
   access: ShmpAccessLike | null | undefined,
@@ -677,9 +723,11 @@ function withRmGrant(
 
 export function permissionsForEditor(access: ShmpAccessLike | null | undefined): ShmpPermissions {
   if (access?.explicit && access.permissions?.version === 1 && access.permissions.shmp) {
-    return withRmGrant(
-      access,
-      withMyCompanyGrant(access, withDriversGrant(access, withProductionUsers(access.permissions))),
+    return withShiftAndDeviceGrants(
+      withRmGrant(
+        access,
+        withMyCompanyGrant(access, withDriversGrant(access, withProductionUsers(access.permissions))),
+      ),
     );
   }
   const shmp: ShmpGrantMap = {};
@@ -749,11 +797,17 @@ export function sanitizeShmpPermissions(
     shmp.approvals = { read: row.read === true, approve: row.approve === true };
   }
   if (source.hr) {
-    const row = source.hr as { actions?: unknown; fields?: unknown; users?: unknown };
+    const row = source.hr as {
+      actions?: unknown;
+      fields?: unknown;
+      users?: unknown;
+      updateShift?: unknown;
+    };
     shmp.hr = {
       actions: cleanCrud(row.actions, false),
       fields: cleanFields("hr", row.fields),
       users: cleanScope(row.users),
+      updateShift: row.updateShift === true,
     };
   }
   if (source.payroll) {
@@ -770,12 +824,14 @@ export function sanitizeShmpPermissions(
       fines?: unknown;
       attendance?: unknown;
       editExisting?: unknown;
+      devices?: unknown;
     };
     shmp.attendance = {
       users: cleanScope(row.users),
       fines: cleanCrud(row.fines, false),
       attendance: cleanCrud(row.attendance, false),
       editExisting: row.editExisting === true,
+      devices: row.devices === true,
     };
   }
   if (source.stores) {
@@ -1058,6 +1114,20 @@ export function canRmStockIn(user: RmActor) {
 export function canRmStockOut(user: RmActor) {
   if (user?.customAccess) return shmpActionOn(user.customAccess, "rm", "stockOut");
   return String(user?.role || "") === "Admin";
+}
+
+/** Full admins and supervisors can set HR shifts. Custom users need the HR permission. */
+export function canUpdateHrShift(user: RmActor) {
+  if (user?.customAccess) return shmpActionOn(user.customAccess, "hr", "updateShift");
+  const role = String(user?.role || "");
+  return role === "Admin" || role === "Supervisor";
+}
+
+/** Full admins and supervisors see biometric devices. Custom users need the attendance permission. */
+export function canSeeBiometricDevices(user: RmActor) {
+  if (user?.customAccess) return shmpActionOn(user.customAccess, "attendance", "devices");
+  const role = String(user?.role || "");
+  return role === "Admin" || role === "Supervisor";
 }
 
 export function shmpNavVisible(

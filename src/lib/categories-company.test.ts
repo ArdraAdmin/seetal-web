@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  categoriesForCompany,
+  categoryChoiceForCompany,
   categoryCompany,
   filterCategoryGroupsByCompany,
   mergeCategoryGroups,
@@ -21,6 +23,50 @@ describe("categoryCompany", () => {
   it("treats a missing company as STL", () => {
     assert.equal(categoryCompany(undefined), "stl");
     assert.equal(categoryCompany(""), "stl");
+  });
+});
+
+describe("categoriesForCompany", () => {
+  it("keeps only categories for the selected company", () => {
+    const items = [
+      { name: "Educational Items", company: "stl" },
+      { name: "Electronics & Hardware", company: "shlaxmi" },
+      { name: "Legacy" },
+    ];
+    assert.deepEqual(
+      categoriesForCompany(items, "shlaxmi").map((item) => item.name),
+      ["Electronics & Hardware"],
+    );
+    assert.deepEqual(
+      categoriesForCompany(items, "stl").map((item) => item.name),
+      ["Educational Items", "Legacy"],
+    );
+  });
+});
+
+describe("categoryChoiceForCompany", () => {
+  const items = [
+    { masterCategoryId: "0001", name: "Educational Items", company: "stl" },
+    { masterCategoryId: "0002", name: "Crockery", company: "stl" },
+    { masterCategoryId: "0008", name: "Electronics & Hardware", company: "shlaxmi" },
+  ];
+
+  it("keeps a category that already belongs to the company", () => {
+    assert.equal(
+      categoryChoiceForCompany(items, "stl", "0002")?.masterCategoryId,
+      "0002",
+    );
+  });
+
+  it("does not keep an STL category when the company is SH Lakshmi", () => {
+    assert.equal(
+      categoryChoiceForCompany(items, "shlaxmi", "0001")?.name,
+      "Electronics & Hardware",
+    );
+  });
+
+  it("leaves the choice empty when the company has several categories", () => {
+    assert.equal(categoryChoiceForCompany(items, "stl", "0008"), undefined);
   });
 });
 

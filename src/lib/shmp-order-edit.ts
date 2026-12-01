@@ -29,6 +29,7 @@ export type ShmpEditLine = {
   itemRef: string;
   unit: string;
   ratio: number;
+  cartonRatioValue?: number;
   storeCost: number;
   catalogStoreCost: number;
   quantityReq: number;
@@ -50,7 +51,7 @@ export type ShmpOrderEditDetail = {
     company?: unknown;
   };
   lines?: Array<{
-    product?: { _id?: string; itemName?: string; itemRef?: string; unit?: string; ratio?: number; sellingPrice?: number } | string;
+    product?: { _id?: string; itemName?: string; itemRef?: string; unit?: string; ratio?: number; cartonRatioValue?: number; sellingPrice?: number } | string;
     categoryId?: string;
     ordered?: number;
     produced?: number;
@@ -108,6 +109,7 @@ export function shmpEditLinesFromDetail(detail: ShmpOrderEditDetail): ShmpEditLi
     const product = asProductObject(line.product);
     const summary = summaryByProduct.get(productId);
     const ratio = ratioFromApprovalLine(line);
+    const cartonRatioValue = Number(product?.cartonRatioValue) || 0;
     const unitReq = String(line.unitReq || product?.unit || "CARTONS");
     const storeCost = Number(line.storeCost) || 0;
     const catalog =
@@ -129,6 +131,7 @@ export function shmpEditLinesFromDetail(detail: ShmpOrderEditDetail): ShmpEditLi
       itemRef: product?.itemRef || productId,
       unit: product?.unit || unitReq || "PCS",
       ratio,
+      cartonRatioValue: cartonRatioValue > 0 ? cartonRatioValue : undefined,
       storeCost,
       catalogStoreCost: Number.isFinite(catalog) ? catalog : storeCost,
       quantityReq: Number(line.quantityReq) || 0,
@@ -236,6 +239,7 @@ export function addProductToShmpEditLines(
     itemRef: cartLine.itemRef,
     unit: cartLine.unit,
     ratio: cartLine.ratio,
+    cartonRatioValue: cartLine.cartonRatioValue,
     storeCost: cartLine.storeCost,
     catalogStoreCost: cartLine.catalogStoreCost,
     quantityReq: cartLine.quantityReq,
@@ -271,6 +275,7 @@ export function shmpEditLineAggregate(line: ShmpEditLine) {
     quantityReq: line.quantityReq,
     unitReq: line.unitReq,
     ratio: line.ratio || productRatio({ ratio: line.ratio } as Product) || 1,
+    cartonRatioValue: line.cartonRatioValue,
   });
 }
 
@@ -282,6 +287,7 @@ export function shmpEditCartTotals(lines: ShmpEditLine[]) {
       itemRef: line.itemRef,
       unit: line.unit,
       ratio: line.ratio || 1,
+      cartonRatioValue: line.cartonRatioValue,
       storeCost: line.storeCost,
       catalogStoreCost: line.catalogStoreCost,
       quantityReq: line.quantityReq,

@@ -19,6 +19,8 @@ import {
   parseMasterCategories,
   mergeCategoryGroups,
   filterCategoryGroupsByCompany,
+  categoriesForCompany,
+  categoryChoiceForCompany,
   buildCreateSubCategoryBody,
   categoryCompany,
   slugDir,
@@ -115,6 +117,26 @@ export function CategoriesView({
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (!mode || (mode.kind !== "add-sub" && mode.kind !== "edit-sub")) return;
+    setForm((current) => {
+      const aligned = alignMaster(
+        current.company,
+        current.masterCategoryId,
+        masters,
+        groups,
+      );
+      if (
+        aligned.masterCategoryId === current.masterCategoryId &&
+        aligned.masterCategoryName === current.masterCategoryName &&
+        aligned.awsMasterCatDir === current.awsMasterCatDir
+      ) {
+        return current;
+      }
+      return { ...current, ...aligned };
+    });
+  }, [mode, masters, groups, form.company]);
+
   const access = user?.customAccess;
   const allowed = access
     ? INVENTORY_COMPANY_KEYS.filter((key) =>
@@ -147,6 +169,12 @@ export function CategoriesView({
 
   const subCount = scoped.reduce((sum, group) => sum + group.items.length, 0);
   const pageCompany = companyKey ?? "stl";
+  const masterOptions = useMemo(() => {
+    const source = masters.length > 0 ? masters : groups;
+    return categoriesForCompany(source, form.company)
+      .slice()
+      .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b)));
+  }, [masters, groups, form.company]);
 
   function startAddMaster() {
     setForm({
@@ -162,15 +190,12 @@ export function CategoriesView({
   }
 
   function startAddSub() {
-    const first = masters[0] || groups[0];
+    const aligned = alignMaster(pageCompany, "", masters, groups);
     setForm({
-      masterCategoryName: first ? categoryLabel(first) : "",
-      awsMasterCatDir: first?.awsMasterCatDir || "",
-      masterCategoryId: first?.masterCategoryId || "",
+      ...aligned,
       subCategory: "",
       awsSubCatDir: "",
       categoryManager: "",
-      company: companyKey || categoryCompany(first && "company" in first ? first.company : undefined),
     });
     setMode({ kind: "add-sub" });
   }
@@ -190,14 +215,17 @@ export function CategoriesView({
   }
 
   function startEditSub(group: CategoryGroup, item: CategoryRecord) {
+    const aligned = alignMaster(
+      categoryCompany(item.company),
+      item.masterCategoryId || group.masterCategoryId,
+      masters,
+      groups,
+    );
     setForm({
-      masterCategoryName: group.name,
-      awsMasterCatDir: item.awsMasterCatDir || group.awsMasterCatDir,
-      masterCategoryId: item.masterCategoryId || group.masterCategoryId,
+      ...aligned,
       subCategory: item.subCategory || "",
       awsSubCatDir: item.awsSubCatDir || "",
       categoryManager: asManagerId(item.categoryManager),
-      company: categoryCompany(item.company),
     });
     setMode({ kind: "edit-sub", group, item });
   }
@@ -211,7 +239,6 @@ export function CategoriesView({
       masterCategoryId: id,
       masterCategoryName: master ? categoryLabel(master) : current.masterCategoryName,
       awsMasterCatDir: master?.awsMasterCatDir || current.awsMasterCatDir,
-      company: companyKey ? current.company : categoryCompany(master?.company),
     }));
   }
 
@@ -404,16 +431,28 @@ export function CategoriesView({
                     onChange={(e) => pickMaster(e.target.value)}
                     className="w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-1 focus:ring-brand"
                   >
-                    <option value="">Select category</option>
-                    {(masters.length > 0 ? masters : groups).map((item) => (
-                      <option
-                        key={item.masterCategoryId || categoryLabel(item)}
-                        value={item.masterCategoryId || ""}
-                      >
-                        {categoryLabel(item)}
-                      </option>
-                    ))}
+                    {masterOptions.length === 0 ? (
+                      <option value="">No categories for this company</option>
+                    ) : (
+                      <>
+                        <option value="">Select category</option>
+                        {masterOptions.map((item) => (
+                          <option
+                            key={item.masterCategoryId || categoryLabel(item)}
+                            value={item.masterCategoryId || ""}
+                          >
+                            {categoryLabel(item)}
+                          </option>
+                        ))}
+                      </>
+                    )}
                   </select>
+                  {masterOptions.length === 0 ? (
+                    <p className="text-xs text-slate-500">
+                      Add a category for {inventoryCompanyLabel(form.company)} before
+                      adding a subcategory.
+                    </p>
+                  ) : null}
                 </label>
                 <TextField
                   label="Subcategory"
@@ -602,4 +641,21 @@ function categoryLabel(item: CategoryGroup | MasterCategoryRecord) {
   }
   if ("name" in item && item.name) return item.name;
   return item.masterCategoryId || "";
+}
+
+/** Keep the selected category when it belongs to the company. Otherwise use that company's category when it is the only one. */
+function alignMaster(
+  company: InventoryCompanyKey,
+  preferredId: string,
+  masters: MasterCategoryRecord[],
+  groups: CategoryGroup[],
+) {
+  const source = masters.length > 0 ? masters : groups;
+  const chosen = categoryChoiceForCompany(source, company, preferredId);
+  return {
+    company,
+    masterCategoryId: chosen?.masterCategoryId || "",
+    masterCategoryName: chosen ? categoryLabel(chosen) : "",
+    awsMasterCatDir: chosen?.awsMasterCatDir || "",
+  };
 }

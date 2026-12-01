@@ -49,3 +49,78 @@ export function formatRmDate(value?: string | null) {
     year: "numeric",
   });
 }
+
+export function formatRmDateTime(value?: string | null) {
+  if (!value) return "";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return parsed.toLocaleString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+type NamedProduct = { itemName?: string; itemRef?: string } | string | null | undefined;
+type NamedOrder = { tempOrderInvoiceNo?: string } | string | null | undefined;
+
+export function usageProductLabel(product: NamedProduct) {
+  if (!product || typeof product === "string") return "Inventory";
+  return product.itemName || product.itemRef || "Inventory";
+}
+
+export function usageOrderLabel(order: NamedOrder) {
+  if (!order || typeof order === "string") return "";
+  return order.tempOrderInvoiceNo || "";
+}
+
+export function usageQuantityLabel(entry: {
+  labels?: number;
+  cartons?: number;
+  boxes?: number;
+}) {
+  const parts: string[] = [];
+  const labels = Number(entry.labels) || 0;
+  const cartons = Number(entry.cartons) || 0;
+  const boxes = Number(entry.boxes) || 0;
+  if (labels > 0) parts.push(`${formatRmQty(labels)} labels`);
+  if (cartons > 0) parts.push(`${formatRmQty(cartons)} cartons`);
+  if (boxes > 0) parts.push(`${formatRmQty(boxes)} boxes`);
+  return parts.join(" · ");
+}
+
+function usageTime(row: { receiptDate?: string | null; createdAt?: string | null }) {
+  const time = new Date(row.receiptDate || row.createdAt || "").getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+
+/** Newest use first, so the last inventory taken is at the top. */
+export function usageLogOrder<T extends { receiptDate?: string | null; createdAt?: string | null }>(
+  rows: T[],
+) {
+  return [...rows].sort((a, b) => usageTime(b) - usageTime(a));
+}
+
+export function usageLogMatches(
+  entry: {
+    product?: NamedProduct;
+    order?: NamedOrder;
+    remarks?: string;
+  },
+  query: string,
+) {
+  const term = query.trim().toLowerCase();
+  if (!term) return true;
+  const product = entry.product && typeof entry.product === "object" ? entry.product : null;
+  const haystack = [
+    usageProductLabel(entry.product),
+    product?.itemRef || "",
+    usageOrderLabel(entry.order),
+    entry.remarks || "",
+  ]
+    .join(" ")
+    .toLowerCase();
+  return haystack.includes(term);
+}

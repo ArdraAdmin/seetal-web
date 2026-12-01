@@ -17,8 +17,10 @@ describe("supervisor SHMP routes", () => {
     );
   });
 
-  it("hides the HR module while keeping person pages from attendance", () => {
-    assert.equal(canSupervisorAccessShmpPath("/shmp/hr"), false);
+  it("opens the HR list for shift timings and keeps person pages from attendance", () => {
+    assert.equal(canSupervisorAccessShmpPath("/shmp/hr"), true);
+    assert.equal(canSupervisorAccessShmpPath("/shmp/hr/payroll"), false);
+    assert.equal(canSupervisorAccessShmpPath("/shmp/hr/staff/new"), false);
     assert.equal(canSupervisorAccessShmpPath("/shmp/hr/worker/w1"), true);
     assert.equal(canSupervisorAccessShmpPath("/shmp/hr/user/s1"), true);
     assert.equal(canSupervisorAccessShmpPath("/shmp/attendance"), true);

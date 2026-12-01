@@ -497,6 +497,11 @@ function ModuleDetail({
     return (
       <div className="space-y-3">
         <CrudToggles value={grant.actions} onChange={(actions) => onChange({ ...grant, actions })} />
+        <ToggleRow
+          on={grant.updateShift === true}
+          label="Can update shift timings"
+          onClick={() => onChange({ ...grant, updateShift: grant.updateShift !== true })}
+        />
         <IdScopeEditor title="Whose HR records" scope={grant.users} onChange={(users) => onChange({ ...grant, users })} loadOptions={loadPeople} />
         <FieldToggles fields={SHMP_HR_FIELDS} value={grant.fields} onChange={(fields) => onChange({ ...grant, fields })} />
       </div>
@@ -523,6 +528,11 @@ function ModuleDetail({
           on={grant.editExisting}
           label="Can edit existing attendance"
           onClick={() => onChange({ ...grant, editExisting: !grant.editExisting })}
+        />
+        <ToggleRow
+          on={grant.devices === true}
+          label="Can see biometric devices"
+          onClick={() => onChange({ ...grant, devices: grant.devices !== true })}
         />
         <div>
           <p className="mb-1 text-sm font-medium text-ink">Fines</p>

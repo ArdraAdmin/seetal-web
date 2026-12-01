@@ -12,7 +12,7 @@ function normalizeCompanyName(value: unknown) {
 }
 
 const ACCESS_KEY = "stl_sales_company_access";
-const CATALOG_KEY = "stl_sales_product_catalog";
+const CATALOG_KEY = "stl_sales_product_catalog_v2";
 const STORES_KEY = "stl_sales_downloaded_stores";
 const ALLOWED_IDS_KEY = "stl_sales_allowed_product_ids";
 
@@ -214,6 +214,11 @@ function slimSalesProduct(product: Product): Product {
     barcode: product.barcode,
     unit: product.unit,
     ratio: product.ratio,
+    cartonRatioValue:
+      Number.isFinite(Number(product.cartonRatioValue)) &&
+      Number(product.cartonRatioValue) > 0
+        ? Number(product.cartonRatioValue)
+        : undefined,
     sellingPrice: product.sellingPrice,
     currentStorePrice: product.currentStorePrice,
     isDisplay: product.isDisplay,

@@ -46,6 +46,30 @@ export function categoryCompanyHref(key: CategoryCompanyKey) {
   return `/admin/categories/company/${key}`;
 }
 
+/** Categories whose company matches. A missing company belongs to STL. */
+export function categoriesForCompany<T extends { company?: string }>(
+  items: readonly T[],
+  company: CategoryCompanyKey,
+): T[] {
+  return items.filter((item) => categoryCompany(item.company) === company);
+}
+
+/**
+ * Keep the preferred category when it belongs to the company.
+ * When it does not, use the company's category only if it has exactly one.
+ */
+export function categoryChoiceForCompany<
+  T extends { company?: string; masterCategoryId?: string },
+>(items: readonly T[], company: CategoryCompanyKey, preferredId = ""): T | undefined {
+  const choices = categoriesForCompany(items, company);
+  const matched = choices.find(
+    (item) => item.masterCategoryId && item.masterCategoryId === preferredId,
+  );
+  if (matched) return matched;
+  if (choices.length === 1) return choices[0];
+  return undefined;
+}
+
 function asRecord(value: unknown): Record<string, unknown> | null {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     return value as Record<string, unknown>;

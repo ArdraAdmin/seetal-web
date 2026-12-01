@@ -39,6 +39,7 @@ import {
 } from "@/lib/approval";
 import { canAccessEnvironment, isSuperAdmin, isTrackingAdmin } from "@/lib/auth";
 import { companyKeysWithModule, portalFieldVisible, sellingModuleVisible } from "@/lib/custom-users";
+import { canSeeBiometricDevices } from "@/lib/shmp-permissions";
 import { categoryCompanyHref } from "@/lib/categories";
 import {
   INVENTORY_COMPANY_KEYS,
@@ -316,6 +317,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const canSeeTracking = isTrackingAdmin(user) && trackingUnlocked;
 
   function itemVisible(item: NavItem) {
+    if (item.href === "/admin/biometric") return canSeeBiometricDevices(user);
     if (user?.customAccess) {
       if (!item.moduleId || !sellingModuleVisible(user.customAccess, item.moduleId)) {
         return false;

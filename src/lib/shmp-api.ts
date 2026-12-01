@@ -432,6 +432,15 @@ export const shmpPackStock = (companyId?: string) =>
 export const shmpPackStockLedger = (productId: string) =>
   shmpRequest<PackStockLedger>(`/rm/pack-stock/${encodeURIComponent(productId)}/ledger`);
 
+export type PackStockUsageEntry = PackStockLedgerEntry & {
+  product?: { itemName?: string; itemRef?: string } | string | null;
+};
+
+export const shmpPackStockUsage = (companyId?: string) =>
+  shmpRequest<PackStockUsageEntry[]>(
+    `/rm/pack-stock/usage${companyId ? `?companyId=${encodeURIComponent(companyId)}` : ""}`,
+  );
+
 export const shmpPackStockMove = (body: {
   companyId?: string;
   productId: string;
@@ -897,6 +906,9 @@ export type ShmpInventoryProduct = {
   packingLabels?: number;
   packingInners?: number;
   packingOuters?: number;
+  packStockMaster?:
+    | string
+    | { _id?: string; itemName?: string; itemRef?: string };
   ratio?: number;
   sellingPrice?: number;
   sellingPriceUnit?: string;

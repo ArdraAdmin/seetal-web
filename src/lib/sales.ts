@@ -1,4 +1,5 @@
 import type { Product, SalesCartLine, StoreProfile } from "./types";
+import { salesCartonRatio } from "./shmp-inventory-packing";
 import { personId, storeAssignedToSalesman as assignedToSalesman } from "./store-access";
 export {
   isShmpManufacturingProduct,
@@ -78,12 +79,14 @@ export function productUnitStock(product: Product) {
   return Math.max(0, Number(value) || 0);
 }
 
-export function lineAggregate(line: Pick<SalesCartLine, "storeCost" | "quantityReq" | "unitReq" | "ratio">) {
+export function lineAggregate(
+  line: Pick<SalesCartLine, "storeCost" | "quantityReq" | "unitReq" | "ratio" | "cartonRatioValue">,
+) {
   const qty = Number(line.quantityReq) || 0;
   const cost = Number(line.storeCost) || 0;
-  const ratio = Number(line.ratio) || 0;
+  const multiplier = salesCartonRatio(line);
   const amount =
-    String(line.unitReq).toUpperCase() === "CARTONS" ? cost * qty * ratio : cost * qty;
+    String(line.unitReq).toUpperCase() === "CARTONS" ? cost * qty * multiplier : cost * qty;
   return roundMoney(amount);
 }
 

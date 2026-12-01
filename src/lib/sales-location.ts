@@ -1,11 +1,23 @@
 import {
-  getSalesAttendanceToday,
   updateSalesLocation,
 } from "@/lib/api";
+import {
+  FIRST_FIX_WAIT_MS,
+  LOCATION_HEARTBEAT_MS,
+  chooseLiveFix,
+  liveFixDue,
+  type LiveFix,
+} from "@/lib/live-location";
 
-const HEARTBEAT_MS = 30_000;
 let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+let firstWaitTimer: ReturnType<typeof setTimeout> | null = null;
+let watchId: number | null = null;
 let trackingUserId: string | null = null;
+let pendingFix: LiveFix | null = null;
+let lastSentAt = 0;
+let startedAt = 0;
+let sending = false;
+let onVisible: (() => void) | null = null;
 let prompted = false;
 
 export type GeoPosition = {
@@ -258,28 +270,103 @@ export async function captureCheckInLocation(timeoutMs = 8_000): Promise<{
   return { position: null, blocked: false };
 }
 
-export async function startLocationHeartbeat(userId: string): Promise<void> {
-  trackingUserId = userId;
-  stopLocationHeartbeat();
-  const push = async () => {
-    if (!trackingUserId) return;
-    const pos = await getCurrentPosition();
-    if (!pos) return;
-    try {
-      await updateSalesLocation({
-        userId: trackingUserId,
-        lat: pos.lat,
-        lng: pos.lng,
-        accuracy: pos.accuracy,
-      });
-    } catch {
-      // Not checked in / network — ignore
+async function readLivePosition(): Promise<GeoPosition | null> {
+  if (!isGeolocationSupported()) return null;
+  try {
+    return await readPosition({
+      enableHighAccuracy: true,
+      maximumAge: 0,
+      timeout: 20_000,
+    });
+  } catch (err) {
+    if (geoCode(err) === 1) return null;
+  }
+  try {
+    return await readPosition({
+      enableHighAccuracy: false,
+      maximumAge: 15_000,
+      timeout: 8_000,
+    });
+  } catch {
+    return null;
+  }
+}
+
+function noteLiveFix(pos: GeolocationPosition) {
+  const next: LiveFix = { ...toGeoPosition(pos), at: Date.now() };
+  pendingFix = chooseLiveFix(pendingFix, next, next.at);
+  void flushLiveLocation(false);
+}
+
+async function flushLiveLocation(force: boolean): Promise<void> {
+  if (!trackingUserId || sending) return;
+  const now = Date.now();
+  if (
+    !liveFixDue({
+      lastSentAt,
+      startedAt,
+      accuracy: pendingFix?.accuracy,
+      now,
+      force,
+    })
+  ) {
+    return;
+  }
+  sending = true;
+  const userId = trackingUserId;
+  try {
+    let fix = pendingFix;
+    const stale = !fix || now - fix.at > 90_000;
+    if (stale) {
+      const fresh = await readLivePosition();
+      if (fresh) {
+        fix = { ...fresh, at: Date.now() };
+        pendingFix = chooseLiveFix(pendingFix, fix, fix.at);
+        fix = pendingFix;
+      }
     }
+    if (!fix || trackingUserId !== userId) return;
+    await updateSalesLocation({
+      userId,
+      lat: fix.lat,
+      lng: fix.lng,
+      accuracy: fix.accuracy,
+    });
+    if (trackingUserId === userId) lastSentAt = Date.now();
+  } catch {
+    // A failed ping must not turn tracking off. The next minute retries.
+  } finally {
+    sending = false;
+  }
+}
+
+/** Uploads a live fix about once a minute for as long as this salesman is signed in. */
+export function startLocationHeartbeat(userId: string): void {
+  if (!userId) return;
+  if (trackingUserId === userId && (heartbeatTimer || watchId != null)) return;
+  stopLocationHeartbeat();
+  trackingUserId = userId;
+  if (!isGeolocationSupported()) return;
+  startedAt = Date.now();
+  lastSentAt = 0;
+  pendingFix = null;
+  watchId = navigator.geolocation.watchPosition(
+    noteLiveFix,
+    () => {
+      // Permission or a timeout. The minute timer tries a one-shot read.
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
+  );
+  firstWaitTimer = window.setTimeout(() => {
+    void flushLiveLocation(true);
+  }, FIRST_FIX_WAIT_MS);
+  heartbeatTimer = window.setInterval(() => {
+    void flushLiveLocation(true);
+  }, LOCATION_HEARTBEAT_MS);
+  onVisible = () => {
+    if (document.visibilityState === "visible") void flushLiveLocation(true);
   };
-  void push();
-  heartbeatTimer = setInterval(() => {
-    void push();
-  }, HEARTBEAT_MS);
+  document.addEventListener("visibilitychange", onVisible);
 }
 
 export function stopLocationHeartbeat(): void {
@@ -287,17 +374,19 @@ export function stopLocationHeartbeat(): void {
     clearInterval(heartbeatTimer);
     heartbeatTimer = null;
   }
-}
-
-export async function resumeTrackingIfCheckedIn(userId: string): Promise<void> {
-  try {
-    const data = await getSalesAttendanceToday(userId);
-    if (data.checkedIn) {
-      await startLocationHeartbeat(userId);
-    } else {
-      stopLocationHeartbeat();
-    }
-  } catch {
-    // ignore
+  if (firstWaitTimer) {
+    clearTimeout(firstWaitTimer);
+    firstWaitTimer = null;
   }
+  if (watchId != null && isGeolocationSupported()) {
+    navigator.geolocation.clearWatch(watchId);
+  }
+  watchId = null;
+  if (onVisible) {
+    document.removeEventListener("visibilitychange", onVisible);
+    onVisible = null;
+  }
+  trackingUserId = null;
+  pendingFix = null;
+  sending = false;
 }

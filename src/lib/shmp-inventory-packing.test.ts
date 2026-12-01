@@ -3,9 +3,11 @@ import { describe, it } from "node:test";
 import {
   derivePiecesPerCarton,
   isSellingPriceUnit,
+  salesCartonRatio,
   normalizeShmpUnit,
   packingRatiosFromProduct,
   parseRequiredPackingCount,
+  selectedPackStockMasterId,
   SELLING_PRICE_UNITS,
 } from "./shmp-inventory-packing.ts";
 
@@ -25,6 +27,24 @@ describe("derivePiecesPerCarton", () => {
 
   it("multiplies pieces per set by sets per carton", () => {
     assert.equal(derivePiecesPerCarton("Pcs/Set", 12, "Sets/Ctn", 10), 120);
+  });
+});
+
+describe("salesCartonRatio", () => {
+  it("prices cartons from the carton ratio and leaves the unit ratio out", () => {
+    assert.equal(
+      salesCartonRatio({
+        unitRatioValue: 10,
+        cartonRatioValue: 16,
+        ratio: 160,
+      }),
+      16,
+    );
+  });
+
+  it("falls back to pieces per carton when no carton ratio was saved", () => {
+    assert.equal(salesCartonRatio({ ratio: 36 }), 36);
+    assert.equal(salesCartonRatio(null), 0);
   });
 });
 
@@ -65,6 +85,17 @@ describe("selling price unit", () => {
     );
     assert.equal(isSellingPriceUnit("AED/Box"), true);
     assert.equal(isSellingPriceUnit("AED/Ctn"), false);
+  });
+});
+
+describe("selectedPackStockMasterId", () => {
+  it("keeps another product and clears the item itself", () => {
+    assert.equal(selectedPackStockMasterId("self", ""), "");
+    assert.equal(selectedPackStockMasterId("self", "self"), "");
+    assert.equal(
+      selectedPackStockMasterId("self", { _id: "master" }),
+      "master",
+    );
   });
 });
 
