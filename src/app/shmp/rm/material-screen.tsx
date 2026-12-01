@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { DynamicOptionField } from "@/components/DynamicOptionField";
@@ -88,6 +88,8 @@ export function MaterialScreen({ kind }: { kind: PackagingKind }) {
   const [detail, setDetail] = useState<PackagingDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [scrollDetail, setScrollDetail] = useState(false);
+  const detailRef = useRef<HTMLElement>(null);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -122,22 +124,31 @@ export function MaterialScreen({ kind }: { kind: PackagingKind }) {
     return next;
   }
 
-  async function openDetail(id: string) {
+  async function openDetail(id: string, mode: "view" | "edit" = "view") {
     setSelectedId(id);
-    setEditing(false);
+    setEditing(mode === "edit");
+    setScrollDetail(true);
     setDetailLoading(true);
     try {
       const next = await shmpPackagingItem(id);
       setDetail(next);
       setDraft(draftFromPackagingItem(next.item));
+      setEditing(mode === "edit");
       setError(null);
     } catch (err) {
       setDetail(null);
+      setScrollDetail(false);
       setError(err instanceof Error ? err.message : "Could not load this record");
     } finally {
       setDetailLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (!scrollDetail || detailLoading || !detail || detail.item._id !== selectedId) return;
+    detailRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setScrollDetail(false);
+  }, [detail, detailLoading, scrollDetail, selectedId]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -245,13 +256,20 @@ export function MaterialScreen({ kind }: { kind: PackagingKind }) {
     }
   }
 
-  async function onDelete() {
-    if (!detail) return;
+  async function removeItem(item: { _id: string; itemNumber?: string; name?: string }) {
+    const label = [item.itemNumber, item.name].filter(Boolean).join(" ") || meta.noun;
+    if (!window.confirm(`Delete ${label}? This also removes its purchases and stock adjustments.`)) {
+      return;
+    }
     setSaving(true);
+    setNotice(null);
     try {
-      await shmpDeletePackagingItem(detail.item._id);
-      setDetail(null);
-      setSelectedId("");
+      await shmpDeletePackagingItem(item._id);
+      if (selectedId === item._id) {
+        setDetail(null);
+        setSelectedId("");
+        setEditing(false);
+      }
       await refresh();
       setNotice(`${meta.singular} deleted.`);
       setError(null);
@@ -400,6 +418,7 @@ export function MaterialScreen({ kind }: { kind: PackagingKind }) {
                 <th className="px-4 py-2 font-medium">Specification</th>
                 <th className="px-4 py-2 font-medium">On hand</th>
                 <th className="px-4 py-2 font-medium">Latest purchase</th>
+                <th className="px-4 py-2 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -409,7 +428,7 @@ export function MaterialScreen({ kind }: { kind: PackagingKind }) {
                   className={`cursor-pointer border-t border-line ${
                     item._id === selectedId ? "bg-[#f7f5f0]" : "hover:bg-[#fbfaf7]"
                   }`}
-                  onClick={() => void openDetail(item._id)}
+                  onClick={() => void openDetail(item._id, "view")}
                 >
                   <td className="px-4 py-3 font-medium text-ink">{item.itemNumber}</td>
                   <td className="px-4 py-3">{item.name}</td>
@@ -419,6 +438,45 @@ export function MaterialScreen({ kind }: { kind: PackagingKind }) {
                     {item.latestPurchase
                       ? `${money(item.latestPurchase.purchasePrice)} · ${item.latestPurchase.supplierName}`
                       : "—"}
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="flex flex-nowrap gap-2 whitespace-nowrap">
+                      <SecondaryButton
+                        type="button"
+                        className="min-h-8 px-3 py-1"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void openDetail(item._id, "view");
+                        }}
+                      >
+                        View
+                      </SecondaryButton>
+                      {canEdit ? (
+                        <>
+                          <SecondaryButton
+                            type="button"
+                            className="min-h-8 px-3 py-1"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void openDetail(item._id, "edit");
+                            }}
+                          >
+                            Edit
+                          </SecondaryButton>
+                          <SecondaryButton
+                            type="button"
+                            className="min-h-8 border-red-200 px-3 py-1 text-red-700"
+                            disabled={saving}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void removeItem(item);
+                            }}
+                          >
+                            Delete
+                          </SecondaryButton>
+                        </>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -430,6 +488,7 @@ export function MaterialScreen({ kind }: { kind: PackagingKind }) {
       {detailLoading ? <LoadingState label="Loading record…" /> : null}
       {detail && detail.item._id === selectedId ? (
         <DetailPanel
+          panelRef={detailRef}
           kind={kind}
           companyId={companyId}
           detail={detail}
@@ -446,7 +505,7 @@ export function MaterialScreen({ kind }: { kind: PackagingKind }) {
           onField={setField}
           onCreateOption={createOption}
           onSubmitEdit={onEdit}
-          onDelete={() => void onDelete()}
+          onDelete={() => void removeItem(detail.item)}
           onChanged={async (next) => {
             setDetail(next);
             await refresh();
@@ -504,6 +563,7 @@ function SpecFields({
 }
 
 function DetailPanel({
+  panelRef,
   kind,
   companyId,
   detail,
@@ -521,6 +581,7 @@ function DetailPanel({
   onChanged,
   onError,
 }: {
+  panelRef: RefObject<HTMLElement | null>;
   kind: PackagingKind;
   companyId: string;
   detail: PackagingDetail;
@@ -587,7 +648,7 @@ function DetailPanel({
   }
 
   return (
-    <section className="space-y-4 rounded-xl border border-line bg-white p-4">
+    <section ref={panelRef} className="space-y-4 rounded-xl border border-line bg-white p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-wide text-slate-500">{item.itemNumber}</p>

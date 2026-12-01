@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
+import { SalesMonthNav } from "@/components/SalesMonthNav";
 import { StatCard } from "@/components/StlFeatureUi";
 import {
   Card,
@@ -12,17 +14,14 @@ import {
   PageHeader,
   SecondaryButton,
 } from "@/components/ui";
-import { salesmanBreakdownHref } from "@/lib/admin-kpi";
+import { monthlySalesHref, salesmanBreakdownHref } from "@/lib/admin-kpi";
+import { salesMoney } from "@/lib/sales";
 import {
-  loadShmpDeliveredSales,
-  summarizeShmpDeliveries,
-  withShmpDeliveredSales,
+  loadShmpMonthSales,
+  salesPeriodFromQuery,
+  shiftSalesMonth,
+  type ShmpMonthSales,
 } from "@/lib/shmp-delivered-sales";
-import { compactMoney, salesMoney } from "@/lib/sales";
-import {
-  getAdminKpiDashboard,
-  type AdminKpiDashboard,
-} from "@/lib/stl-features-api";
 
 const MONTHS = [
   "January",
@@ -43,9 +42,23 @@ function monthTitle(month: number, year: number) {
   return `${MONTHS[month - 1] ?? month} ${year}`;
 }
 
+function moneyDelta(current: number, previous: number) {
+  const delta = Math.round((current - previous) * 100) / 100;
+  const deltaPct =
+    previous > 0 ? Math.round(((delta * 100) / previous) * 10) / 10 : null;
+  return { delta, deltaPct };
+}
+
 export default function ShmpMonthlySalesPage() {
   const { user } = useAuth();
-  const [kpi, setKpi] = useState<AdminKpiDashboard | null>(null);
+  const searchParams = useSearchParams();
+  const period = salesPeriodFromQuery(
+    searchParams.get("year"),
+    searchParams.get("month"),
+  );
+  const previousPeriod = shiftSalesMonth(period.year, period.month, -1);
+  const [selected, setSelected] = useState<ShmpMonthSales | null>(null);
+  const [previousTotal, setPreviousTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,35 +67,48 @@ export default function ShmpMonthlySalesPage() {
     setLoading(true);
     setError(null);
     try {
-      const [remote, delivered] = await Promise.all([
-        getAdminKpiDashboard(user.id, { companyKey: "shmp" }),
-        loadShmpDeliveredSales().catch(() => summarizeShmpDeliveries([], [])),
+      const [monthSales, previousSales] = await Promise.all([
+        loadShmpMonthSales(period.year, period.month),
+        loadShmpMonthSales(previousPeriod.year, previousPeriod.month),
       ]);
-      setKpi(withShmpDeliveredSales(remote, delivered));
+      setSelected(monthSales);
+      setPreviousTotal(previousSales.total);
     } catch (e) {
+      setSelected(null);
       setError(e instanceof Error ? e.message : "Failed to load monthly sales");
     } finally {
       setLoading(false);
     }
-  }, [user?.id]);
+  }, [user?.id, period.year, period.month, previousPeriod.year, previousPeriod.month]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const month = kpi?.monthlySales;
   const salesmanMax = useMemo(
-    () => Math.max(1, ...(kpi?.salesmanGraph ?? []).map((row) => row.delivered)),
-    [kpi],
+    () => Math.max(1, ...(selected?.salesmen ?? []).map((row) => row.delivered)),
+    [selected],
   );
+  const showingSelected =
+    selected != null &&
+    selected.year === period.year &&
+    selected.month === period.month;
+  const change = showingSelected ? moneyDelta(selected.total, previousTotal) : null;
+  const monthHref = (next: { year: number; month: number }) =>
+    monthlySalesHref("shmp", next);
 
   return (
     <div>
       <PageHeader
-        title="This month’s sales"
-        subtitle="Delivered order value for SHMP. An order counts only after it is delivered."
+        title={`${monthTitle(period.month, period.year)} sales`}
+        subtitle="Delivered order value for SHMP. Choose a month to see that month’s top products and sales by salesman."
         actions={
           <>
+            <SalesMonthNav
+              year={period.year}
+              month={period.month}
+              hrefFor={monthHref}
+            />
             <Link
               href="/shmp"
               className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm hover:bg-[#f7f5f0]"
@@ -96,45 +122,50 @@ export default function ShmpMonthlySalesPage() {
         }
       />
 
-      {loading && !kpi ? (
+      {loading && !showingSelected ? (
         <LoadingState label="Loading monthly sales…" />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void load()} />
-      ) : kpi && month ? (
+      ) : showingSelected && selected ? (
         <div className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <StatCard
-              label={monthTitle(month.current.month, month.current.year)}
-              value={salesMoney(month.current.total)}
-              hint="This month"
+              label={monthTitle(selected.month, selected.year)}
+              value={salesMoney(selected.total)}
+              hint="Delivered this month"
             />
             <StatCard
-              label={monthTitle(month.previous.month, month.previous.year)}
-              value={salesMoney(month.previous.total)}
-              hint="Last month"
+              label={monthTitle(previousPeriod.month, previousPeriod.year)}
+              value={salesMoney(previousTotal)}
+              hint="Previous month"
             />
             <StatCard
               label="Change"
-              value={`${month.delta > 0 ? "+" : ""}${salesMoney(month.delta)}`}
+              value={`${change && change.delta > 0 ? "+" : ""}${salesMoney(change?.delta || 0)}`}
               hint={
-                month.deltaPct != null
-                  ? `${month.deltaPct > 0 ? "+" : ""}${month.deltaPct}% vs last month`
-                  : "No last-month baseline"
+                change?.deltaPct != null
+                  ? `${change.deltaPct > 0 ? "+" : ""}${change.deltaPct}% vs previous month`
+                  : "No previous-month baseline"
               }
             />
           </div>
 
           <Card className="p-5">
-            <h2 className="text-sm font-semibold text-ink">Sales by salesman</h2>
-            {kpi.salesmanGraph.length === 0 ? (
+            <h2 id="salesmen" className="scroll-mt-24 text-sm font-semibold text-ink">
+              Sales by salesman
+            </h2>
+            {selected.salesmen.length === 0 ? (
               <p className="mt-4 text-sm text-slate-500">
-                No salesman totals this month.
+                No salesman totals in {monthTitle(selected.month, selected.year)}.
               </p>
             ) : (
               <ol className="mt-4 divide-y divide-line">
-                {kpi.salesmanGraph.map((row, index) => {
+                {selected.salesmen.map((row, index) => {
                   const href = row.salesId
-                    ? salesmanBreakdownHref(String(row.salesId), "shmp")
+                    ? salesmanBreakdownHref(String(row.salesId), "shmp", {
+                        year: selected.year,
+                        month: selected.month,
+                      })
                     : undefined;
                   const body = (
                     <>
@@ -142,11 +173,6 @@ export default function ShmpMonthlySalesPage() {
                         <p className="truncate text-sm text-ink">
                           {index + 1}. {row.name}
                         </p>
-                        {row.target ? (
-                          <p className="text-[11px] text-slate-500">
-                            Target {compactMoney(row.target)}
-                          </p>
-                        ) : null}
                       </div>
                       <div className="w-40 shrink-0 text-right">
                         <p className="text-sm font-medium tabular-nums text-ink">
@@ -185,10 +211,12 @@ export default function ShmpMonthlySalesPage() {
           </Card>
 
           <Card className="p-5">
-            <h2 className="text-sm font-semibold text-ink">Top products</h2>
-            {kpi.topProducts.length === 0 ? (
+            <h2 id="products" className="scroll-mt-24 text-sm font-semibold text-ink">
+              Top products
+            </h2>
+            {selected.products.length === 0 ? (
               <p className="mt-4 text-sm text-slate-500">
-                No product sales this month.
+                No product sales in {monthTitle(selected.month, selected.year)}.
               </p>
             ) : (
               <div className="mt-4 overflow-x-auto">
@@ -202,9 +230,11 @@ export default function ShmpMonthlySalesPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {kpi.topProducts.map((product) => (
-                      <tr key={product.productId}>
-                        <td className="py-2 pr-3 font-medium">{product.name}</td>
+                    {selected.products.map((product, index) => (
+                      <tr key={product.productId || `${product.name}-${index}`}>
+                        <td className="py-2 pr-3 font-medium">
+                          {index + 1}. {product.name}
+                        </td>
                         <td className="py-2 pr-3">{product.itemCode || "-"}</td>
                         <td className="py-2 pr-3 text-right tabular-nums">
                           {product.qty}

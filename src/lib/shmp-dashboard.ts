@@ -27,6 +27,20 @@ export type SalesCategorySlice = {
   key: string;
   label: string;
   value: number;
+  products: InventoryCategoryLine[];
+};
+
+export type InventoryCategoryLine = {
+  id: string;
+  name: string;
+  itemCode: string;
+  cartons: number;
+  units: number;
+  value: number;
+};
+
+export type CategoryNameLookup = {
+  byId?: Readonly<Record<string, string>>;
 };
 
 function text(value: unknown): string {
@@ -45,15 +59,45 @@ function categoryName(value: string): string {
 }
 
 export type InventoryCategoryProduct = {
+  _id?: unknown;
+  productId?: unknown;
+  itemName?: unknown;
+  itemRef?: unknown;
+  itemCode?: unknown;
   category?: unknown;
   categoryName?: unknown;
   masterCategoryName?: unknown;
+  masterCategoryId?: unknown;
   shmpMasterCategory?: unknown;
   shmpSubCategory?: unknown;
+  shmpCategoryId?: unknown;
 };
 
+function lookupName(
+  lookup: CategoryNameLookup | undefined,
+  id: string,
+): string {
+  if (!lookup?.byId || !id) return "";
+  return categoryName(lookup.byId[id] || "");
+}
+
+function refIdAndName(value: unknown): { id: string; name: string } {
+  if (typeof value === "string") return { id: value.trim(), name: "" };
+  if (value && typeof value === "object") {
+    const row = value as Record<string, unknown>;
+    return {
+      id: text(row._id),
+      name: categoryName(text(row.masterCategoryName) || text(row.name)),
+    };
+  }
+  return { id: "", name: "" };
+}
+
 /** Master category for an SHMP production product. Subcategory is the fallback. */
-export function inventoryCategoryLabel(product: InventoryCategoryProduct): string {
+export function inventoryCategoryLabel(
+  product: InventoryCategoryProduct,
+  lookup?: CategoryNameLookup,
+): string {
   const shmpMaster = categoryName(text(product.shmpMasterCategory));
   if (shmpMaster) return shmpMaster;
   const shmpSub = categoryName(text(product.shmpSubCategory));
@@ -75,7 +119,42 @@ export function inventoryCategoryLabel(product: InventoryCategoryProduct): strin
     const named = categoryName(product.category);
     if (named) return named;
   }
+  const shmpRef = refIdAndName(product.shmpCategoryId);
+  if (shmpRef.name) return shmpRef.name;
+  const fromShmp = lookupName(lookup, shmpRef.id);
+  if (fromShmp) return fromShmp;
+  if (typeof product.category === "string") {
+    const fromCategory = lookupName(lookup, product.category);
+    if (fromCategory) return fromCategory;
+  }
+  if (product.category && typeof product.category === "object") {
+    const fromCategory = lookupName(
+      lookup,
+      text((product.category as Record<string, unknown>)._id),
+    );
+    if (fromCategory) return fromCategory;
+  }
+  const fromMaster = lookupName(lookup, text(product.masterCategoryId));
+  if (fromMaster) return fromMaster;
   return "Uncategorised";
+}
+
+function categoryLine(
+  product: ShmpStockProduct & InventoryCategoryProduct,
+  index: number,
+): InventoryCategoryLine {
+  const name = text(product.itemName) || "Item";
+  const itemCode = text(product.itemRef) || text(product.itemCode);
+  const id =
+    text(product._id) || text(product.productId) || `${name}|${itemCode}|${index}`;
+  return {
+    id,
+    name,
+    itemCode,
+    cartons: Number(product.inQty?.amountInCartons) || 0,
+    units: Number(product.inQty?.amountInUnits) || 0,
+    value: stockLineValue(product),
+  };
 }
 
 export function stockLineValue(product: ShmpStockProduct): number {
@@ -90,21 +169,35 @@ export function stockLineValue(product: ShmpStockProduct): number {
 /** On-hand value of SHMP production stock, grouped by category. */
 export function shmpInventoryCategoryRows(
   products: Array<ShmpStockProduct & InventoryCategoryProduct>,
+  lookup?: CategoryNameLookup,
 ): SalesCategorySlice[] {
-  const grouped = new Map<string, number>();
-  for (const product of products) {
-    const value = stockLineValue(product);
-    if (value <= 0) continue;
-    const label = inventoryCategoryLabel(product);
-    grouped.set(label, (grouped.get(label) || 0) + value);
-  }
+  const grouped = new Map<string, InventoryCategoryLine[]>();
+  products.forEach((product, index) => {
+    const line = categoryLine(product, index);
+    if (line.value <= 0) return;
+    const label = inventoryCategoryLabel(product, lookup);
+    const rows = grouped.get(label) || [];
+    rows.push(line);
+    grouped.set(label, rows);
+  });
   return [...grouped.entries()]
-    .sort((a, b) => b[1] - a[1])
-    .map(([label, value]) => ({
-      key: label,
-      label,
-      value,
-    }));
+    .map(([label, lines]) => {
+      const seen = new Map<string, number>();
+      const productsInCategory = lines
+        .map((line) => {
+          const count = seen.get(line.id) || 0;
+          seen.set(line.id, count + 1);
+          return count === 0 ? line : { ...line, id: `${line.id}-${count}` };
+        })
+        .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+      return {
+        key: label,
+        label,
+        value: productsInCategory.reduce((sum, line) => sum + line.value, 0),
+        products: productsInCategory,
+      };
+    })
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
 }
 
 export function categorySliceTotal(rows: SalesCategorySlice[]): number {

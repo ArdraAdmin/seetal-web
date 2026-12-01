@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   asDeliveredWarehouseOrder,
+  formatDisplayDate,
+  formatOrderPlacedLabel,
   normalizeDeliveryDateInput,
   ordersFromWarehousePayload,
   parseWarehouseListTab,
@@ -16,6 +18,41 @@ import {
 const SATURDAY = Date.UTC(2026, 10, 7, 10, 0, 0);
 /** The placed order STL/Kamlesh/0264, stored as UTC midnight on 8 Nov. */
 const SUNDAY_ORDER = Date.parse("2026-11-08T00:00:00.000Z");
+
+describe("formatOrderPlacedLabel", () => {
+  it("shows a UTC timestamp as the Dubai date and time", () => {
+    assert.equal(
+      formatOrderPlacedLabel("2026-11-24T10:15:00.000Z"),
+      "24-11-2026 · 14:15",
+    );
+  });
+
+  it("keeps a Dubai timestamp on its own clock", () => {
+    assert.equal(
+      formatOrderPlacedLabel("2026-11-24T10:15:00.000+04:00"),
+      "24-11-2026 · 10:15",
+    );
+  });
+
+  it("leaves a date with no clock on that day", () => {
+    assert.equal(formatOrderPlacedLabel("2026-11-24"), "24-11-2026");
+    assert.equal(formatDisplayDate("2026-12-02"), "02-12-2026");
+  });
+
+  it("rolls the calendar day when Dubai is already the next morning", () => {
+    assert.equal(
+      formatOrderPlacedLabel("2026-11-24T22:30:00.000Z"),
+      "25-11-2026 · 02:30",
+    );
+  });
+
+  it("stays blank for missing values", () => {
+    assert.equal(formatOrderPlacedLabel(undefined), "");
+    assert.equal(formatOrderPlacedLabel(null), "");
+    assert.equal(formatOrderPlacedLabel(""), "");
+    assert.equal(formatOrderPlacedLabel("null"), "");
+  });
+});
 
 describe("ordersFromWarehousePayload", () => {
   it("returns a raw array of orders", () => {

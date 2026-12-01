@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { decideApproval, getApprovalQueue } from "@/lib/api";
-import { notifyApprovalsChanged, pendingApprovalCount } from "@/lib/approval";
+import { apiMessage, notifyApprovalsChanged, pendingApprovalCount } from "@/lib/approval";
 import { approvalCompanyId } from "@/lib/approval-count";
 import type { ApprovalOrder } from "@/lib/types";
 import { ApprovalSummary } from "@/components/ApprovalViews";
@@ -67,8 +67,11 @@ export function ApprovalsBoard({
   async function onApprove(order: ApprovalOrder) {
     setBusyId(order._id);
     try {
-      await decideApproval(order._id, true);
-      toast("Order approved", "success");
+      const result = await decideApproval(order._id, true);
+      toast(
+        apiMessage(result, "Order approved and sent to the warehouse"),
+        "success",
+      );
       setRejecting(null);
       await load();
     } catch (e) {

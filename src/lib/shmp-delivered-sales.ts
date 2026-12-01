@@ -88,9 +88,32 @@ export function dubaiYearMonth(value: Date) {
   return { year, month };
 }
 
-function shiftMonth(year: number, month: number, delta: number) {
+export function shiftSalesMonth(year: number, month: number, delta: number) {
   const index = year * 12 + (month - 1) + delta;
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
+}
+
+/** Query month, clamped so a future or invalid value stays on the current Dubai month. */
+export function salesPeriodFromQuery(
+  yearValue: string | null | undefined,
+  monthValue: string | null | undefined,
+  now = new Date(),
+) {
+  const current = dubaiYearMonth(now);
+  const year = Number(yearValue);
+  const month = Number(monthValue);
+  const valid =
+    Number.isInteger(year) &&
+    Number.isInteger(month) &&
+    month >= 1 &&
+    month <= 12 &&
+    year >= 2015 &&
+    year <= 2100;
+  if (!valid) return current;
+  if (year > current.year || (year === current.year && month > current.month)) {
+    return current;
+  }
+  return { year, month };
 }
 
 function dubaiMonthBounds(year: number, month: number) {
@@ -191,7 +214,7 @@ export function summarizeShmpDeliveries(
   now = new Date(),
 ): ShmpDeliveredSales {
   const currentParts = dubaiYearMonth(now);
-  const previousParts = shiftMonth(currentParts.year, currentParts.month, -1);
+  const previousParts = shiftSalesMonth(currentParts.year, currentParts.month, -1);
   const current = (Array.isArray(currentTrips) ? currentTrips : [])
     .map(asTrip)
     .filter((trip): trip is DeliveryTrip => Boolean(trip))
@@ -298,8 +321,47 @@ export function withShmpDeliveredSales(
   };
 }
 
+export type ShmpMonthSales = {
+  year: number;
+  month: number;
+  total: number;
+  products: DeliveredProduct[];
+  salesmen: DeliveredSalesman[];
+  trips: DeliveryTrip[];
+};
+
+export function summarizeShmpMonth(
+  trips: unknown,
+  year: number,
+  month: number,
+): ShmpMonthSales {
+  const rows = (Array.isArray(trips) ? trips : [])
+    .map(asTrip)
+    .filter((trip): trip is DeliveryTrip => Boolean(trip))
+    .filter((trip) => inMonth(trip, year, month));
+  const summary = summarizeTrips(rows);
+  return {
+    year,
+    month,
+    total: summary.total,
+    products: summary.products,
+    salesmen: summary.salesmen.filter((row) => row.delivered > 0),
+    trips: rows,
+  };
+}
+
+export async function loadShmpMonthSales(year: number, month: number) {
+  const { shmpDeliveries } = await import("./shmp-api");
+  const bounds = dubaiMonthBounds(year, month);
+  const trips = await shmpDeliveries({
+    from: bounds.start.toISOString(),
+    to: bounds.end.toISOString(),
+  });
+  return summarizeShmpMonth(trips, year, month);
+}
+
 export function salesmanFromDeliveries(
-  summary: ShmpDeliveredSales,
+  summary: Pick<ShmpDeliveredSales, "year" | "month" | "salesmen" | "trips">,
   salesId: string,
   base: AdminSalesmanBreakdown | null,
 ): AdminSalesmanBreakdown {
@@ -392,7 +454,7 @@ export function salesmanFromDeliveries(
 export async function loadShmpDeliveredSales(now = new Date()) {
   const { shmpDeliveries } = await import("./shmp-api");
   const currentParts = dubaiYearMonth(now);
-  const previousParts = shiftMonth(currentParts.year, currentParts.month, -1);
+  const previousParts = shiftSalesMonth(currentParts.year, currentParts.month, -1);
   const currentBounds = dubaiMonthBounds(currentParts.year, currentParts.month);
   const previousBounds = dubaiMonthBounds(
     previousParts.year,

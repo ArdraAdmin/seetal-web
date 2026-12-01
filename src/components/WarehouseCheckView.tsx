@@ -40,6 +40,7 @@ import {
   cartonLabel,
   checkFlagForStep,
   formatOrderDate,
+  formatOrderPlacedLabel,
   invoiceLabel,
   isSundayDeliveryEnabled,
   lineIsChecked,
@@ -422,6 +423,7 @@ export function WarehouseCheckView() {
     if (cartons == null && units == null) return "";
     return `Carton: ${cartons ?? 0}  ·  Units: ${units ?? 0}`;
   };
+  const placed = formatOrderPlacedLabel(order?.createdAt);
 
   return (
     <div className="flex min-h-[calc(100dvh-6rem)] flex-col">
@@ -490,6 +492,11 @@ export function WarehouseCheckView() {
               <p className="mt-1 text-[15px] font-bold text-slate-900">
                 {storeTitle(order)}
               </p>
+              {placed ? (
+                <p className="mt-1 text-[13px] font-semibold text-slate-700">
+                  Placed {placed}
+                </p>
+              ) : null}
               {step === 1 || step === 2 ? (
                 <div className="mt-2">
                   <button

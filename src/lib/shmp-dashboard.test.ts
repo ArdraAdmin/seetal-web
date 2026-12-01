@@ -65,8 +65,44 @@ describe("shmpInventoryCategoryRows", () => {
       },
     ]);
     assert.deepEqual(rows, [
-      { key: "Tiles", label: "Tiles", value: 80 },
-      { key: "Basins", label: "Basins", value: 16 },
+      {
+        key: "Tiles",
+        label: "Tiles",
+        value: 80,
+        products: [
+          {
+            id: "Item||0",
+            name: "Item",
+            itemCode: "",
+            cartons: 3,
+            units: 0,
+            value: 60,
+          },
+          {
+            id: "Item||1",
+            name: "Item",
+            itemCode: "",
+            cartons: 4,
+            units: 0,
+            value: 20,
+          },
+        ],
+      },
+      {
+        key: "Basins",
+        label: "Basins",
+        value: 16,
+        products: [
+          {
+            id: "Item||2",
+            name: "Item",
+            itemCode: "",
+            cartons: 2,
+            units: 0,
+            value: 16,
+          },
+        ],
+      },
     ]);
     assert.equal(categorySliceTotal(rows), 96);
     assert.equal(inventoryCategoryLabel({}), "Uncategorised");
@@ -97,9 +133,51 @@ describe("shmpInventoryCategoryRows", () => {
       },
     ]);
     assert.deepEqual(rows, [
-      { key: "Candles", label: "Candles", value: 20 },
-      { key: "Basins", label: "Basins", value: 4 },
-      { key: "Uncategorised", label: "Uncategorised", value: 3 },
+      {
+        key: "Candles",
+        label: "Candles",
+        value: 20,
+        products: [
+          {
+            id: "Item||0",
+            name: "Item",
+            itemCode: "",
+            cartons: 2,
+            units: 0,
+            value: 20,
+          },
+        ],
+      },
+      {
+        key: "Basins",
+        label: "Basins",
+        value: 4,
+        products: [
+          {
+            id: "Item||1",
+            name: "Item",
+            itemCode: "",
+            cartons: 1,
+            units: 0,
+            value: 4,
+          },
+        ],
+      },
+      {
+        key: "Uncategorised",
+        label: "Uncategorised",
+        value: 3,
+        products: [
+          {
+            id: "Item||2",
+            name: "Item",
+            itemCode: "",
+            cartons: 1,
+            units: 0,
+            value: 3,
+          },
+        ],
+      },
     ]);
     assert.equal(
       inventoryCategoryLabel({
@@ -108,6 +186,41 @@ describe("shmpInventoryCategoryRows", () => {
       }),
       "Gifting",
     );
+  });
+
+  it("resolves a category id and lists the stocked products", () => {
+    const rows = shmpInventoryCategoryRows(
+      [
+        {
+          _id: "jar",
+          itemName: "PET jar 2000ml",
+          itemRef: "2562418",
+          sellingPrice: 10,
+          ratio: 1,
+          inQty: { amountInCartons: 4, amountInUnits: 2 },
+          shmpCategoryId: "cat-jars",
+          category: "6738131fcf834582ccc6f6ec",
+        },
+      ],
+      { byId: { "cat-jars": "Jars" } },
+    );
+    assert.deepEqual(rows, [
+      {
+        key: "Jars",
+        label: "Jars",
+        value: 60,
+        products: [
+          {
+            id: "jar",
+            name: "PET jar 2000ml",
+            itemCode: "2562418",
+            cartons: 4,
+            units: 2,
+            value: 60,
+          },
+        ],
+      },
+    ]);
   });
 
   it("returns no rows when there is no stock", () => {

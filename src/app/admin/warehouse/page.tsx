@@ -36,6 +36,8 @@ import {
 import {
   assigneeLabel,
   invoiceLabel,
+  formatDisplayDate,
+  formatOrderPlacedLabel,
   parseWarehouseListTab,
   sortPendingWarehouseOrders,
   warehouseDeliveredDetailHref,
@@ -128,13 +130,6 @@ function checkStatus(order: PendingOrder) {
     return { label: "Confirmed", className: "bg-emerald-100 text-emerald-800" };
   }
   return { label: "Pending", className: "bg-red-100 text-red-800" };
-}
-
-function formatDate(value?: string) {
-  if (!value) return "";
-  const text = String(value);
-  if (text.length >= 10) return text.slice(0, 10);
-  return text;
 }
 
 export default function WarehousePage() {
@@ -773,6 +768,7 @@ export default function WarehousePage() {
               const description = storeDescription(order);
               const invoice = invoiceLabel(order);
               const pkg = order.totalPkg;
+              const placed = formatOrderPlacedLabel(order.createdAt);
               const rowKey = order._id || `order-${index}`;
               const orderId = String(order._id || "");
               const href =
@@ -791,7 +787,7 @@ export default function WarehousePage() {
               const details = (
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-slate-500">
-                    {formatDate(order.date)}
+                    {formatDisplayDate(order.date)}
                   </p>
                   <p className="mt-1 font-semibold text-black">{title}</p>
                   {marks ? (
@@ -802,9 +798,13 @@ export default function WarehousePage() {
                   <p className="mt-1 text-sm text-slate-600">
                     {[description, invoice].filter(Boolean).join(" · ") || "—"}
                   </p>
+                  {placed ? (
+                    <p className="mt-1 text-xs font-semibold text-slate-700">
+                      Placed {placed}
+                    </p>
+                  ) : null}
                   <p className="mt-1 text-xs text-slate-500">
-                    Created {formatDate(order.createdAt)} · Assignee{" "}
-                    {assigneeLabel(order)}
+                    Assignee {assigneeLabel(order)}
                     {pkg != null
                       ? ` · ${order.firstCheck ? "" : "Approx: "}${pkg} PKGS`
                       : ""}

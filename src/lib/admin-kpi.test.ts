@@ -95,8 +95,16 @@ describe("opsStatsFromDashboard", () => {
     assert.equal(monthlySalesHref("stl"), "/admin/monthly-sales?company=stl");
     assert.equal(monthlySalesHref("shmp"), "/shmp/monthly-sales");
     assert.equal(
+      monthlySalesHref("shmp", { year: 2026, month: 11 }),
+      "/shmp/monthly-sales?year=2026&month=11",
+    );
+    assert.equal(
       salesmanBreakdownHref("abc 1", "shmp"),
       "/shmp/salesmen/abc%201",
+    );
+    assert.equal(
+      salesmanBreakdownHref("abc 1", "shmp", { year: 2026, month: 11 }),
+      "/shmp/salesmen/abc%201?year=2026&month=11",
     );
     assert.equal(
       salesmanBreakdownHref("abc 1", "stl"),

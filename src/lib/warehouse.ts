@@ -387,6 +387,45 @@ export function assigneeLabel(order: PendingOrder | WarehouseCheckOrder) {
   return "N/A";
 }
 
+function pad2(value: number) {
+  return String(value).padStart(2, "0");
+}
+
+/** Calendar day for display: `dd-mm-yyyy`. A date-only value stays on that day. */
+export function formatDisplayDate(value?: string | null) {
+  if (value == null) return "";
+  const text = String(value).trim();
+  if (!text || text === "null") return "";
+  const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!iso) return "";
+  const hasClock = text.includes("T") || text.includes(":");
+  if (!hasClock) return `${iso[3]}-${iso[2]}-${iso[1]}`;
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return `${iso[3]}-${iso[2]}-${iso[1]}`;
+  const dubai = new Date(parsed.getTime() + DUBAI_OFFSET_MS);
+  return `${pad2(dubai.getUTCDate())}-${pad2(dubai.getUTCMonth() + 1)}-${dubai.getUTCFullYear()}`;
+}
+
+/**
+ * Date and time an order was placed, in Dubai (UTC+4, no DST).
+ *
+ * Example: `01-12-2026 · 18:30`. A date with no clock stays on that calendar
+ * day and does not invent a time.
+ */
+export function formatOrderPlacedLabel(value?: string | null) {
+  if (value == null) return "";
+  const text = String(value).trim();
+  if (!text || text === "null") return "";
+  const day = formatDisplayDate(text);
+  if (!day) return "";
+  const hasClock = text.includes("T") || text.includes(":");
+  if (!hasClock) return day;
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return day;
+  const dubai = new Date(parsed.getTime() + DUBAI_OFFSET_MS);
+  return `${day} · ${pad2(dubai.getUTCHours())}:${pad2(dubai.getUTCMinutes())}`;
+}
+
 export function formatOrderDate(value?: string) {
   if (!value) return "";
   const parsed = new Date(value);

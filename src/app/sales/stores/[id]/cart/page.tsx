@@ -446,7 +446,7 @@ export default function SalesCartPage() {
             </p>
             {needsApproval ? (
               <p className="text-sm text-slate-600">
-                This order will be sent to admin for approval.
+                This order will be sent to admin for approval. Once approved, it goes to the warehouse.
               </p>
             ) : null}
             <PrimaryButton

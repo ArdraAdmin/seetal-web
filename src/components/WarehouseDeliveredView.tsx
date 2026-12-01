@@ -15,6 +15,7 @@ import {
   assigneeLabel,
   cartonLabel,
   formatOrderDate,
+  formatOrderPlacedLabel,
   invoiceLabel,
   storeMarks,
   storeTitle,
@@ -86,6 +87,7 @@ export function WarehouseDeliveredView() {
   }, [lines, query]);
 
   const pkg = order?.totalPkg;
+  const placed = formatOrderPlacedLabel(order?.createdAt);
 
   return (
     <div className="flex min-h-full flex-col bg-[#f3f0ea]">
@@ -134,6 +136,11 @@ export function WarehouseDeliveredView() {
               <p className="mt-1 text-[15px] font-bold text-slate-900">
                 {storeTitle(order)}
               </p>
+              {placed ? (
+                <p className="mt-1 text-[13px] font-semibold text-slate-700">
+                  Placed {placed}
+                </p>
+              ) : null}
               <p className="mt-1 text-[13px] font-medium text-slate-600">
                 {formatOrderDate(order.date)}
               </p>

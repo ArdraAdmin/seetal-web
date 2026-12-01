@@ -71,7 +71,7 @@ export default function SalesConfirmedOrderDetailsPage() {
     <div>
       <PageHeader
         title="Order details"
-        subtitle="Place an admin-approved order to send it to the warehouse. An order form is emailed to you."
+        subtitle="If this order is still marked approved, place it to send it to the warehouse. An order form is emailed to you."
         actions={
           <Link
             href="/sales/confirmed"

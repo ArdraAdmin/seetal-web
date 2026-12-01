@@ -84,7 +84,7 @@ export default function SalesConfirmedOrdersPage() {
     <div>
       <PageHeader
         title="Confirmed orders"
-        subtitle="Admin-approved orders can be placed here. Placing sends them to the warehouse and emails the order form."
+        subtitle="Confirmed orders are listed here. An order still marked approved was not sent to the warehouse yet and can be placed from here."
         actions={
           <SecondaryButton type="button" disabled={loading} onClick={() => void load()}>
             Refresh

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
+import { SalesMonthNav } from "@/components/SalesMonthNav";
 import { StatCard, fmtDateOnly } from "@/components/StlFeatureUi";
 import {
   Card,
@@ -13,11 +14,12 @@ import {
   PageHeader,
   SecondaryButton,
 } from "@/components/ui";
+import { monthlySalesHref, salesmanBreakdownHref } from "@/lib/admin-kpi";
 import { salesMoney } from "@/lib/sales";
 import {
-  loadShmpDeliveredSales,
+  loadShmpMonthSales,
+  salesPeriodFromQuery,
   salesmanFromDeliveries,
-  summarizeShmpDeliveries,
 } from "@/lib/shmp-delivered-sales";
 import {
   getAdminSalesmanBreakdown,
@@ -42,7 +44,12 @@ const MONTHS = [
 export default function ShmpSalesmanSalesPage() {
   const { user } = useAuth();
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
   const salesId = decodeURIComponent(String(params.id || ""));
+  const periodQuery = salesPeriodFromQuery(
+    searchParams.get("year"),
+    searchParams.get("month"),
+  );
   const [data, setData] = useState<AdminSalesmanBreakdown | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -53,10 +60,12 @@ export default function ShmpSalesmanSalesPage() {
     setError(null);
     try {
       const [remote, delivered] = await Promise.all([
-        getAdminSalesmanBreakdown(user.id, salesId, { companyKey: "shmp" }).catch(
-          () => null,
-        ),
-        loadShmpDeliveredSales().catch(() => summarizeShmpDeliveries([], [])),
+        getAdminSalesmanBreakdown(user.id, salesId, {
+          companyKey: "shmp",
+          year: periodQuery.year,
+          month: periodQuery.month,
+        }).catch(() => null),
+        loadShmpMonthSales(periodQuery.year, periodQuery.month),
       ]);
       setData(salesmanFromDeliveries(delivered, salesId, remote));
     } catch (e) {
@@ -64,7 +73,7 @@ export default function ShmpSalesmanSalesPage() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id, salesId]);
+  }, [user?.id, salesId, periodQuery.year, periodQuery.month]);
 
   useEffect(() => {
     void load();
@@ -86,8 +95,13 @@ export default function ShmpSalesmanSalesPage() {
         }
         actions={
           <>
+            <SalesMonthNav
+              year={periodQuery.year}
+              month={periodQuery.month}
+              hrefFor={(next) => salesmanBreakdownHref(salesId, "shmp", next)}
+            />
             <Link
-              href="/shmp/monthly-sales"
+              href={monthlySalesHref("shmp", periodQuery)}
               className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm hover:bg-[#f7f5f0]"
             >
               Back to sales

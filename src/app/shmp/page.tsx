@@ -6,6 +6,7 @@ import { RefreshCw } from "lucide-react";
 import { getApprovalQueue, getCompanies, getMulkyaAlerts } from "@/lib/api";
 import {
   isFreshShmpInventory,
+  shmpCategories,
   shmpDashboard,
   shmpInventory,
   shmpStores,
@@ -85,6 +86,8 @@ export default function ShmpDashboardPage() {
   const [mulkyaAlerts, setMulkyaAlerts] = useState<ExpiryAlertRow[]>([]);
   const [mulkyaLoading, setMulkyaLoading] = useState(true);
   const [ownProducts, setOwnProducts] = useState<ShmpInventoryProduct[]>([]);
+  const [categoryNames, setCategoryNames] = useState<Record<string, string>>({});
+  const [pickedCategory, setPickedCategory] = useState<string | null>(null);
   const [stock, setStock] = useState<{ skus: number; value: number } | null>(
     null,
   );
@@ -105,7 +108,7 @@ export default function ShmpDashboardPage() {
     let cancelled = false;
 
     void (async () => {
-      const [summaryResult, companiesResult, storesResult, kpiResult, mulkyaResult, approvalsResult, deliveredResult] =
+      const [summaryResult, companiesResult, storesResult, kpiResult, mulkyaResult, approvalsResult, deliveredResult, categoriesResult] =
         await Promise.allSettled([
           shmpDashboard({ signal: controller.signal }),
           getCompanies(),
@@ -114,6 +117,7 @@ export default function ShmpDashboardPage() {
           getMulkyaAlerts("shmp"),
           getApprovalQueue(),
           loadShmpDeliveredSales(),
+          shmpCategories(),
         ]);
       if (cancelled) return;
 
@@ -150,6 +154,17 @@ export default function ShmpDashboardPage() {
               ? reason.message
               : "Failed to load",
         );
+      }
+
+      if (categoriesResult.status === "fulfilled" && Array.isArray(categoriesResult.value)) {
+        const names: Record<string, string> = {};
+        for (const row of categoriesResult.value) {
+          const name = String(row.masterCategoryName || "").trim();
+          if (row._id && name) names[String(row._id)] = name;
+        }
+        setCategoryNames(names);
+      } else {
+        setCategoryNames({});
       }
 
       if (productsOk) {
@@ -224,12 +239,14 @@ export default function ShmpDashboardPage() {
 
   const staffToday = data?.staffToday || emptyStaff;
   const byCat = useMemo(() => {
-    const rows = shmpInventoryCategoryRows(ownProducts);
+    const rows = shmpInventoryCategoryRows(ownProducts, { byId: categoryNames });
     return rows.map((row, i) => ({
       ...row,
       color: PIE_COLORS[i % PIE_COLORS.length],
     }));
-  }, [ownProducts]);
+  }, [ownProducts, categoryNames]);
+  const activeCategory =
+    byCat.find((row) => row.key === pickedCategory) || byCat[0] || null;
   const inventoryByCategory = categorySliceTotal(byCat);
   const attentionStats = {
     ...opsStatsFromDashboard(kpi),
@@ -314,28 +331,46 @@ export default function ShmpDashboardPage() {
               : "No SHMP production inventory yet."}
           </p>
         ) : (
+          <>
           <div className="mt-5 grid gap-6 md:grid-cols-[220px_1fr] md:items-center">
-            <CategoryPie slices={byCat} />
-            <ul className="space-y-2">
-              {byCat.map((row) => (
-                <li
-                  key={row.key}
-                  className="flex items-center justify-between gap-4 text-sm"
-                >
-                  <span className="flex min-w-0 items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ background: row.color }}
-                    />
-                    <span className="truncate">{row.label}</span>
-                  </span>
-                  <span className="shrink-0 font-medium text-ink">
-                    {formatMoney(row.value)}
-                  </span>
-                </li>
-              ))}
+            <CategoryPie
+              slices={byCat}
+              activeKey={activeCategory?.key}
+              onSelect={setPickedCategory}
+            />
+            <ul className="space-y-1">
+              {byCat.map((row) => {
+                const selected = row.key === activeCategory?.key;
+                return (
+                  <li key={row.key}>
+                    <button
+                      type="button"
+                      onClick={() => setPickedCategory(row.key)}
+                      aria-pressed={selected}
+                      className={`flex w-full items-center justify-between gap-4 rounded-lg px-2 py-1.5 text-left text-sm transition hover:bg-[#faf8f3] ${
+                        selected ? "bg-[#f7f5f0]" : ""
+                      }`}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: row.color }}
+                        />
+                        <span className="truncate">{row.label}</span>
+                      </span>
+                      <span className="shrink-0 font-medium text-ink">
+                        {formatMoney(row.value)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
           </div>
+          {activeCategory ? (
+            <CategoryStock lines={activeCategory.products} label={activeCategory.label} />
+          ) : null}
+          </>
         )}
       </section>
     ) : null;
@@ -404,7 +439,75 @@ function DashLabel({ children }: { children: ReactNode }) {
   );
 }
 
-function CategoryPie({ slices }: { slices: CategorySlice[] }) {
+function CategoryStock({
+  lines,
+  label,
+}: {
+  lines: Array<{
+    id: string;
+    name: string;
+    itemCode: string;
+    cartons: number;
+    units: number;
+    value: number;
+  }>;
+  label: string;
+}) {
+  return (
+    <div className="mt-6 border-t border-line pt-4">
+      <h4 className="text-sm font-semibold text-ink">{label}</h4>
+      <p className="mt-1 text-sm text-slate-500">
+        {lines.length === 1 ? "1 product" : `${lines.length} products`} on hand
+        {label === "Uncategorised"
+          ? ". These items have stock value and no SHMP category."
+          : "."}
+      </p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line text-xs text-slate-500 uppercase">
+            <tr>
+              <th className="py-2 pr-3">Product</th>
+              <th className="py-2 pr-3">Item code</th>
+              <th className="py-2 pr-3 text-right">On hand</th>
+              <th className="py-2 text-right">Value</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {lines.map((line) => (
+              <tr key={line.id}>
+                <td className="py-2 pr-3 font-medium">{line.name}</td>
+                <td className="py-2 pr-3">{line.itemCode || "—"}</td>
+                <td className="py-2 pr-3 text-right tabular-nums">
+                  {stockLabel(line)}
+                </td>
+                <td className="py-2 text-right font-medium tabular-nums">
+                  {formatMoney(line.value)}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function stockLabel(line: { cartons: number; units: number }) {
+  const parts: string[] = [];
+  if (line.cartons) parts.push(`${line.cartons} ctn`);
+  if (line.units) parts.push(`${line.units} pcs`);
+  return parts.join(" · ") || "0";
+}
+
+function CategoryPie({
+  slices,
+  activeKey,
+  onSelect,
+}: {
+  slices: CategorySlice[];
+  activeKey?: string;
+  onSelect?: (key: string) => void;
+}) {
   const total = slices.reduce((sum, row) => sum + row.value, 0);
   if (total <= 0) return null;
 
@@ -428,14 +531,29 @@ function CategoryPie({ slices }: { slices: CategorySlice[] }) {
       aria-label="Inventory value by category"
     >
       {paths.length === 1 ? (
-        <circle cx={cx} cy={cy} r={r} fill={paths[0].color} />
+        <circle
+          cx={cx}
+          cy={cy}
+          r={r}
+          fill={paths[0].color}
+          className={onSelect ? "cursor-pointer" : undefined}
+          onClick={() => onSelect?.(paths[0].key)}
+        >
+          <title>{paths[0].label}</title>
+        </circle>
       ) : (
         paths.map((slice) => (
           <path
             key={slice.key}
             d={describeSlice(cx, cy, r, slice.start, slice.end)}
             fill={slice.color}
-          />
+            stroke={slice.key === activeKey ? "#ffffff" : "none"}
+            strokeWidth={slice.key === activeKey ? 3 : 0}
+            className={onSelect ? "cursor-pointer" : undefined}
+            onClick={() => onSelect?.(slice.key)}
+          >
+            <title>{slice.label}</title>
+          </path>
         ))
       )}
       <circle cx={cx} cy={cy} r={52} fill="white" />

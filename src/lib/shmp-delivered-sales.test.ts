@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { AdminKpiDashboard } from "./stl-features-api.ts";
 import {
+  salesPeriodFromQuery,
   summarizeShmpDeliveries,
+  summarizeShmpMonth,
   withShmpDeliveredSales,
 } from "./shmp-delivered-sales.ts";
 
@@ -89,6 +91,61 @@ describe("summarizeShmpDeliveries", () => {
     assert.equal(summary.previousTotal, 80);
     assert.equal(summary.products[0].name, "Storage box");
     assert.equal(summary.salesmen[0].delivered, 500);
+  });
+});
+
+describe("summarizeShmpMonth", () => {
+  it("keeps products and salesmen for the requested month only", () => {
+    const summary = summarizeShmpMonth(
+      [
+        {
+          deliveryDate: "2026-11-05T08:00:00.000Z",
+          totalValue: 500,
+          tempOrder: { sales: { _id: "nikesh", name: "Nikesh" } },
+          lines: [
+            {
+              product: { _id: "box", itemName: "Storage box", itemRef: "SH-1" },
+              qty: 5,
+              lineValue: 500,
+            },
+          ],
+        },
+        {
+          deliveryDate: "2026-10-20T08:00:00.000Z",
+          totalValue: 80,
+          tempOrder: { sales: { _id: "amit", name: "Amit" } },
+          lines: [],
+        },
+      ],
+      2026,
+      10,
+    );
+    assert.equal(summary.total, 80);
+    assert.equal(summary.products.length, 0);
+    assert.equal(summary.salesmen[0].name, "Amit");
+    assert.equal(summary.salesmen[0].delivered, 80);
+  });
+});
+
+describe("salesPeriodFromQuery", () => {
+  it("uses the current Dubai month when the query is missing or in the future", () => {
+    const now = new Date("2026-12-01T08:00:00.000Z");
+    assert.deepEqual(salesPeriodFromQuery(null, null, now), {
+      year: 2026,
+      month: 12,
+    });
+    assert.deepEqual(salesPeriodFromQuery("2027", "1", now), {
+      year: 2026,
+      month: 12,
+    });
+    assert.deepEqual(salesPeriodFromQuery("2026", "11", now), {
+      year: 2026,
+      month: 11,
+    });
+    assert.deepEqual(salesPeriodFromQuery("nope", "13", now), {
+      year: 2026,
+      month: 12,
+    });
   });
 });
 

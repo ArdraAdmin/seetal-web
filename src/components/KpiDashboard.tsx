@@ -564,17 +564,27 @@ export function KpiDashboard({
             {showMonthlySales ? (
             <Panel title="Monthly sales" href={monthHref}>
               {month ? (
-                <ul className="mt-5 space-y-4">
+                <ul className="mt-5 space-y-3">
                   <CompareBar
                     label={monthLabel(month.current.month, month.current.year)}
                     value={compactMoney(month.current.total)}
                     pct={(month.current.total / monthMax) * 100}
                     current
+                    href={
+                      companyKey === "shmp"
+                        ? monthlySalesHref(companyKey, month.current)
+                        : undefined
+                    }
                   />
                   <CompareBar
                     label={monthLabel(month.previous.month, month.previous.year)}
                     value={compactMoney(month.previous.total)}
                     pct={(month.previous.total / monthMax) * 100}
+                    href={
+                      companyKey === "shmp"
+                        ? monthlySalesHref(companyKey, month.previous)
+                        : undefined
+                    }
                   />
                 </ul>
               ) : (
@@ -592,7 +602,14 @@ export function KpiDashboard({
             </Panel>
             ) : null}
             {showTopProducts ? (
-            <Panel title="Top products">
+            <Panel
+              title="Top products"
+              href={
+                companyKey === "shmp" && month
+                  ? `${monthlySalesHref(companyKey, month.current)}#products`
+                  : undefined
+              }
+            >
               {kpi.topProducts.length === 0 ? (
                 <EmptyNote>No product sales this month.</EmptyNote>
               ) : (
@@ -612,7 +629,14 @@ export function KpiDashboard({
             </Panel>
             ) : null}
             {showSalesBySalesman ? (
-            <Panel title="Sales by salesman">
+            <Panel
+              title="Sales by salesman"
+              href={
+                companyKey === "shmp" && month
+                  ? `${monthlySalesHref(companyKey, month.current)}#salesmen`
+                  : undefined
+              }
+            >
               {kpi.salesmanGraph.length === 0 ? (
                 <EmptyNote>No salesman totals this month.</EmptyNote>
               ) : (
@@ -635,6 +659,9 @@ export function KpiDashboard({
                             ? salesmanBreakdownHref(
                                 String(row.salesId),
                                 companyKey,
+                                companyKey === "shmp" && month
+                                  ? month.current
+                                  : undefined,
                               )
                             : undefined
                         }
@@ -877,14 +904,16 @@ function CompareBar({
   value,
   pct,
   current,
+  href,
 }: {
   label: string;
   value: string;
   pct: number;
   current?: boolean;
+  href?: string;
 }) {
-  return (
-    <li>
+  const body = (
+    <>
       <div className="flex items-baseline justify-between gap-3 text-sm">
         <span className="text-slate-600">{label}</span>
         <span className="font-medium tabular-nums text-ink">{value}</span>
@@ -895,6 +924,18 @@ function CompareBar({
           style={{ width: `${Math.max(2, Math.min(100, pct))}%` }}
         />
       </div>
+    </>
+  );
+  if (!href) return <li>{body}</li>;
+  return (
+    <li>
+      <Link
+        href={href}
+        title={`Top products and salesmen for ${label}`}
+        className="-mx-1 block rounded-lg px-1 py-1 transition hover:bg-[#faf8f3]"
+      >
+        {body}
+      </Link>
     </li>
   );
 }

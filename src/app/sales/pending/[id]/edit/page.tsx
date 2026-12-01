@@ -276,7 +276,7 @@ export default function SalesPendingOrderEditPage() {
               <p className="mt-3 text-sm text-slate-600">
                 This order will be sent to admin for approval because a discount
                 was entered, a unit price was changed, or the payable amount was
-                edited.
+                edited. Once approved, it goes to the warehouse.
               </p>
             ) : (
               <p className="mt-3 text-sm text-slate-600">

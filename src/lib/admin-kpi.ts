@@ -1,17 +1,36 @@
 import type { DashboardStats } from "./api";
 import type { AdminKpiDashboard, CompanyKey } from "./stl-features-api";
 
-export function monthlySalesHref(companyKey: CompanyKey) {
-  if (companyKey === "shmp") return "/shmp/monthly-sales";
+export function monthlySalesHref(
+  companyKey: CompanyKey,
+  period?: { year: number; month: number },
+) {
+  if (companyKey === "shmp") {
+    if (!period?.year || !period.month) return "/shmp/monthly-sales";
+    const qs = new URLSearchParams({
+      year: String(period.year),
+      month: String(period.month),
+    });
+    return `/shmp/monthly-sales?${qs}`;
+  }
   return `/admin/monthly-sales?company=${encodeURIComponent(companyKey)}`;
 }
 
 export function salesmanBreakdownHref(
   salesId: string,
   companyKey: CompanyKey,
+  period?: { year: number; month: number },
 ) {
   const id = encodeURIComponent(salesId);
-  if (companyKey === "shmp") return `/shmp/salesmen/${id}`;
+  if (companyKey === "shmp") {
+    const base = `/shmp/salesmen/${id}`;
+    if (!period?.year || !period.month) return base;
+    const qs = new URLSearchParams({
+      year: String(period.year),
+      month: String(period.month),
+    });
+    return `${base}?${qs}`;
+  }
   return `/admin/salesmen/${id}?company=${encodeURIComponent(companyKey)}`;
 }
 

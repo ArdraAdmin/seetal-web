@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { decideApproval, getApprovalQueue } from "@/lib/api";
-import { notifyApprovalsChanged } from "@/lib/approval";
+import { apiMessage, notifyApprovalsChanged } from "@/lib/approval";
 import type { ApprovalOrder } from "@/lib/types";
 import { ApprovalDetails } from "@/components/ApprovalViews";
 import { useToast } from "@/components/Toast";
@@ -61,9 +61,12 @@ export function ApprovalOrderDetail({
     if (!order) return;
     setBusy(true);
     try {
-      await decideApproval(order._id, true);
+      const result = await decideApproval(order._id, true);
       notifyApprovalsChanged();
-      toast("Order approved", "success");
+      toast(
+        apiMessage(result, "Order approved and sent to the warehouse"),
+        "success",
+      );
       router.push(backHref);
     } catch (e) {
       toast(e instanceof Error ? e.message : "Approve failed", "error");
@@ -96,7 +99,7 @@ export function ApprovalOrderDetail({
     <div>
       <PageHeader
         title="Order details"
-        subtitle="Review discount or payable changes before warehouse can see this order."
+        subtitle="Approving a discount or price change sends the order to the warehouse."
         actions={
           <Link
             href={backHref}
