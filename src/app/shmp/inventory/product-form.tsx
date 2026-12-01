@@ -7,15 +7,15 @@ import {
   baseItemCodeOf,
   isStlCompanyLabel,
   SHMP_OWN_SOURCE,
-  shmpPackStock,
-  type PackStockProduct,
+  shmpPackagingItems,
+  type PackagingItemRecord,
+  type PackagingProductMap,
   type ShmpInventoryProduct,
   type ShmpStore,
 } from "@/lib/shmp-api";
 import { resolveShmpInventoryCategory } from "@/lib/shmp-category-groups";
 import { useAuth } from "@/components/AuthProvider";
 import { portalFieldVisible } from "@/lib/custom-users";
-import { SearchableSelect } from "@/components/SearchableSelect";
 import { FieldLabel, TextField } from "@/components/ui";
 import {
   CARTON_RATIO_HINT,
@@ -25,10 +25,6 @@ import {
   packingCountFromProduct,
   packingRatiosFromProduct,
   parseRequiredPackingCount,
-  PACKING_INNERS_HINT,
-  PACKING_LABELS_HINT,
-  PACKING_MASTER_HINT,
-  PACKING_OUTERS_HINT,
   selectedPackStockMasterId,
   SELLING_PRICE_UNITS,
   SHMP_UNITS,
@@ -42,6 +38,8 @@ import {
   storeProfilesFromRows,
   type StoreVisibilityRow,
 } from "./store-visibility";
+import { parsePackagingMaps, type PackagingMapDraft } from "@/lib/packaging";
+import { PackagingMapEditor } from "./packaging-maps";
 
 export type PricingRow = StoreVisibilityRow;
 
@@ -73,6 +71,7 @@ export type ProductFormState = {
   pieceWeight: string;
   pieceDimensions: string;
   pricing: PricingRow[];
+  packagingMaps: PackagingMapDraft[];
 };
 
 export const EMPTY_FORM: ProductFormState = {
@@ -103,6 +102,7 @@ export const EMPTY_FORM: ProductFormState = {
   pieceWeight: "",
   pieceDimensions: "",
   pricing: [],
+  packagingMaps: [],
 };
 
 export function blankForm(company = ""): ProductFormState {
@@ -239,6 +239,7 @@ export function matchCategory(
 export function formFromProduct(
   product: ShmpInventoryProduct,
   groups: CategoryGroup[],
+  packagingMaps: PackagingProductMap[] = [],
 ): ProductFormState {
   const matched = matchCategory(product, groups);
   const ratios = packingRatiosFromProduct(product);
@@ -288,6 +289,10 @@ export function formFromProduct(
       product.storeProfileList,
       product.sellingPrice,
     ),
+    packagingMaps: packagingMaps.map((row) => ({
+      itemId: row.itemId,
+      quantity: String(row.quantity),
+    })),
   };
 }
 
@@ -564,6 +569,11 @@ export type BuiltInventoryPayload =
   | { ok: true; data: Record<string, unknown> }
   | { ok: false; error: string };
 
+function packingCountOrZero(value: string, label: string) {
+  if (String(value ?? "").trim() === "") return { ok: true as const, value: 0 };
+  return parseRequiredPackingCount(value, label);
+}
+
 export function buildPayload(
   form: ProductFormState,
   groups: CategoryGroup[],
@@ -598,12 +608,14 @@ export function buildPayload(
   if (!Number.isFinite(cartonRatioValue) || cartonRatioValue <= 0) {
     return { ok: false, error: "Carton ratio must be a positive number" };
   }
-  const labels = parseRequiredPackingCount(form.packingLabels, "Labels");
+  const labels = packingCountOrZero(form.packingLabels, "Labels");
   if (!labels.ok) return labels;
-  const inners = parseRequiredPackingCount(form.packingInners, "Inners (Boxes)");
+  const inners = packingCountOrZero(form.packingInners, "Inners (Boxes)");
   if (!inners.ok) return inners;
-  const outers = parseRequiredPackingCount(form.packingOuters, "Outers (Cartons)");
+  const outers = packingCountOrZero(form.packingOuters, "Outers (Cartons)");
   if (!outers.ok) return outers;
+  const packagingMaps = parsePackagingMaps(form.packagingMaps);
+  if (!packagingMaps.ok) return packagingMaps;
   const requireSellingPriceUnit = options?.requireSellingPriceUnit !== false;
   const sellingPriceUnit = form.sellingPriceUnit.trim();
   if (requireSellingPriceUnit && !isSellingPriceUnit(sellingPriceUnit)) {
@@ -654,7 +666,7 @@ export function buildPayload(
       packingLabels: labels.value,
       packingInners: inners.value,
       packingOuters: outers.value,
-      packStockMaster: form.packStockMaster.trim(),
+      packagingMaps: packagingMaps.value,
       ratio,
       amountInUnits: Number(form.amountInUnits) || 0,
       sellingPrice: Number(form.sellingPrice) || 0,
@@ -681,8 +693,6 @@ export function ProductFields({
   stores,
   loadingCategories,
   loadingCompanies,
-  productId = "",
-  packStockMasterLabel = "",
 }: {
   form: ProductFormState;
   setForm: Dispatch<SetStateAction<ProductFormState>>;
@@ -691,41 +701,39 @@ export function ProductFields({
   stores: ShmpStore[];
   loadingCategories: boolean;
   loadingCompanies: boolean;
-  productId?: string;
-  packStockMasterLabel?: string;
 }) {
   const { user } = useAuth();
   const showPrice = portalFieldVisible(user?.customAccess, "shmp", "inventory", "selling-price");
   const showQty = portalFieldVisible(user?.customAccess, "shmp", "inventory", "quantity");
-  const [masters, setMasters] = useState<PackStockProduct[]>([]);
-  const [mastersLoading, setMastersLoading] = useState(false);
-  const [mastersError, setMastersError] = useState<string | null>(null);
+  const [packagingItems, setPackagingItems] = useState<PackagingItemRecord[]>([]);
+  const [packagingLoading, setPackagingLoading] = useState(false);
+  const [packagingError, setPackagingError] = useState<string | null>(null);
 
   useEffect(() => {
     const companyId = form.company;
     if (!companyId) {
-      setMasters([]);
-      setMastersError(null);
-      setMastersLoading(false);
+      setPackagingItems([]);
+      setPackagingError(null);
+      setPackagingLoading(false);
       return;
     }
     let cancelled = false;
-    setMastersLoading(true);
-    void shmpPackStock(companyId)
+    setPackagingLoading(true);
+    void shmpPackagingItems(companyId)
       .then((next) => {
         if (cancelled) return;
-        setMasters(next.products);
-        setMastersError(null);
+        setPackagingItems(next);
+        setPackagingError(null);
       })
       .catch((err: unknown) => {
         if (cancelled) return;
-        setMasters([]);
-        setMastersError(
-          err instanceof Error ? err.message : "Could not load RM masters",
+        setPackagingItems([]);
+        setPackagingError(
+          err instanceof Error ? err.message : "Could not load packaging",
         );
       })
       .finally(() => {
-        if (!cancelled) setMastersLoading(false);
+        if (!cancelled) setPackagingLoading(false);
       });
     return () => {
       cancelled = true;
@@ -755,27 +763,6 @@ export function ProductFields({
     () => companies.filter((company) => !isStlCompanyLabel(company)),
     [companies],
   );
-
-  const masterOptions = useMemo(() => {
-    const rows = masters
-      .filter((master) => master._id !== productId)
-      .map((master) => ({
-        id: master._id,
-        label: master.itemName || master.itemRef || "Product",
-        searchText: master.itemRef || "",
-      }));
-    if (
-      form.packStockMaster &&
-      !rows.some((row) => row.id === form.packStockMaster)
-    ) {
-      rows.unshift({
-        id: form.packStockMaster,
-        label: packStockMasterLabel || "Selected RM master",
-        searchText: packStockMasterLabel,
-      });
-    }
-    return rows;
-  }, [form.packStockMaster, masters, packStockMasterLabel, productId]);
 
   return (
     <div className="space-y-6">
@@ -1049,71 +1036,13 @@ export function ProductFields({
         </label>
       </div>
 
-      <div className="space-y-3 border-t border-line pt-4">
-        <div>
-          <h3 className="text-sm font-semibold text-ink">Packing per carton</h3>
-          <p className="text-xs text-slate-500">
-            Counts for one carton of this item. A label check deducts them from
-            the RM master below.
-          </p>
-        </div>
-        <SearchableSelect
-          label="RM master"
-          optional
-          disabled={!form.company || mastersLoading}
-          value={form.packStockMaster}
-          placeholder={
-            mastersLoading ? "Loading RM masters…" : "Search RM masters"
-          }
-          emptyOption={{ id: "", label: "This item" }}
-          options={masterOptions}
-          onChange={(packStockMaster) =>
-            setForm((prev) => ({ ...prev, packStockMaster }))
-          }
-        />
-        <p className="text-xs text-slate-500">{PACKING_MASTER_HINT}</p>
-        {mastersError ? (
-          <p className="text-xs text-red-700">{mastersError}</p>
-        ) : null}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <TextField
-            label="Labels"
-            required
-            type="number"
-            min={0}
-            step="1"
-            hint={PACKING_LABELS_HINT}
-            value={form.packingLabels}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, packingLabels: e.target.value }))
-            }
-          />
-          <TextField
-            label="Inners (Boxes)"
-            required
-            type="number"
-            min={0}
-            step="1"
-            hint={PACKING_INNERS_HINT}
-            value={form.packingInners}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, packingInners: e.target.value }))
-            }
-          />
-          <TextField
-            label="Outers (Cartons)"
-            required
-            type="number"
-            min={0}
-            step="1"
-            hint={PACKING_OUTERS_HINT}
-            value={form.packingOuters}
-            onChange={(e) =>
-              setForm((prev) => ({ ...prev, packingOuters: e.target.value }))
-            }
-          />
-        </div>
-      </div>
+      <PackagingMapEditor
+        items={packagingItems}
+        loading={packagingLoading}
+        rows={form.packagingMaps}
+        onChange={(packagingMaps) => setForm((prev) => ({ ...prev, packagingMaps }))}
+      />
+      {packagingError ? <p className="text-xs text-red-700">{packagingError}</p> : null}
 
       <div>
         <StoreVisibilityEditor

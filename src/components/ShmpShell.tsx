@@ -118,9 +118,21 @@ const NAV: NavEntry[] = [
       moduleId: "rm",
       children: [
         {
-          href: "/shmp/rm/masters",
-          label: "Masters",
+          href: "/shmp/rm/cartons",
+          label: "Cartons",
+          icon: Package,
+          moduleId: "rm",
+        },
+        {
+          href: "/shmp/rm/labels",
+          label: "Labels",
           icon: Layers,
+          moduleId: "rm",
+        },
+        {
+          href: "/shmp/rm/boxes",
+          label: "Boxes",
+          icon: PackageCheck,
           moduleId: "rm",
         },
       ],

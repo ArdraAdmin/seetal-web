@@ -32,6 +32,11 @@ export interface AuthUser {
   driverId?: string;
   /** Set for accounts created in User management. */
   customAccess?: CustomAccess;
+  /**
+   * Extra sections granted to a sales login, on top of the sales app.
+   * Example: "approvals".
+   */
+  extraModules?: string[];
   /** Lists a warehouse login may open. Admins are not limited by this. */
   warehouseLists?: {
     customs: boolean;

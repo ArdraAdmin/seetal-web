@@ -8,6 +8,7 @@ import {
   type StoreRequestRow,
 } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
+import { salesCanReviewApprovals } from "@/lib/sales-extra-modules";
 import { StoreRequestDetailDialog } from "@/components/StoreRequestDetailDialog";
 import { useToast } from "@/components/Toast";
 import { Card, PrimaryButton, SecondaryButton } from "@/components/ui";
@@ -27,7 +28,7 @@ export function StoreRequestQueue({
   const [note, setNote] = useState("");
 
   const load = useCallback(async () => {
-    if (!user?.id || user.role !== "Admin") {
+    if (!user?.id || !salesCanReviewApprovals(user)) {
       setRows([]);
       setLoading(false);
       return;
@@ -41,13 +42,13 @@ export function StoreRequestQueue({
     } finally {
       setLoading(false);
     }
-  }, [environment, user?.id, user?.role]);
+  }, [environment, user]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  if (user?.role !== "Admin") return null;
+  if (!salesCanReviewApprovals(user)) return null;
   if (!loading && rows.length === 0) return null;
 
   async function onApprove(row: StoreRequestRow) {

@@ -25,6 +25,8 @@ import {
   stlCompanyId,
 } from "@/lib/profiles";
 import { parseReturnTo } from "@/lib/user-management";
+import { sanitizeSalesExtraModules } from "@/lib/sales-extra-modules";
+import { SalesExtraModulesEditor } from "@/components/SalesExtraModulesEditor";
 import { useToast } from "@/components/Toast";
 import {
   Card,
@@ -48,6 +50,7 @@ const EMPTY = {
   joiningDate: "",
   address: "",
   companyIds: [] as string[],
+  extraModules: [] as string[],
   stlTarget: "",
   shmpTarget: "",
 };
@@ -136,6 +139,7 @@ export function SalesProfileForm({ profileId }: { profileId?: string }) {
           joiningDate: dateInputValue(sales.joiningDate),
           address: String(sales.address || ""),
           companyIds: companyIds(sales.company),
+          extraModules: sanitizeSalesExtraModules(sales.extraModules),
           stlTarget:
             performance?.stl?.targetSet && performance.stl.target != null
               ? String(performance.stl.target)
@@ -233,6 +237,7 @@ export function SalesProfileForm({ profileId }: { profileId?: string }) {
         address: form.address.trim(),
         company,
         accessToInv: true,
+        extraModules: sanitizeSalesExtraModules(form.extraModules),
       };
       if (form.password.trim()) payload.password = form.password.trim();
 
@@ -296,7 +301,7 @@ export function SalesProfileForm({ profileId }: { profileId?: string }) {
         subtitle={
           creating
             ? "Create a salesperson login and set monthly sales targets. Credentials are emailed after save."
-            : "Update contact details, inventory companies, monthly targets, and password if needed."
+            : "Update contact details, inventory companies, extra modules, monthly targets, and password if needed."
         }
         actions={
           <Link
@@ -400,6 +405,19 @@ export function SalesProfileForm({ profileId }: { profileId?: string }) {
                   </label>
                 ))}
               </div>
+            </div>
+            <div className="sm:col-span-2">
+              <FieldLabel label="Additional modules" optional />
+              <p className="mt-1 text-xs text-slate-500">
+                Turn a module on to show it after this salesperson signs in.
+                Sections inside a module stay independent.
+              </p>
+              <SalesExtraModulesEditor
+                value={form.extraModules}
+                onChange={(extraModules) =>
+                  setForm((current) => ({ ...current, extraModules }))
+                }
+              />
             </div>
             <div className="sm:col-span-2">
               <FieldLabel

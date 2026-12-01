@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/shmp/rm", label: "Store", exact: true },
-  { href: "/shmp/rm/masters", label: "Masters", exact: false },
+  { href: "/shmp/rm/cartons", label: "Cartons", exact: false },
+  { href: "/shmp/rm/labels", label: "Labels", exact: false },
+  { href: "/shmp/rm/boxes", label: "Boxes", exact: false },
 ];
 
 export function RmSectionNav() {

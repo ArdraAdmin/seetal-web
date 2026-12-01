@@ -26,6 +26,7 @@ import {
   LABEL_CHECKER_SHMP_HOME,
   normalizeEnvironments,
 } from "@/lib/environment";
+import { salesCanOpenAdminPath } from "@/lib/sales-extra-modules";
 
 const API_ORIGIN = (
   process.env.NEXT_PUBLIC_API_BASE ?? "https://stl-api-testing.herokuapp.com"
@@ -114,6 +115,15 @@ export async function middleware(request: NextRequest) {
   const customUser = session?.customUser === true || Boolean(customAccess);
 
   if (pathname.startsWith("/admin")) {
+    if (authed && role === "Sales") {
+      if (!salesCanOpenAdminPath(session?.modules, pathname)) {
+        const url = request.nextUrl.clone();
+        url.pathname = "/sales";
+        url.search = "";
+        return finish(NextResponse.redirect(url));
+      }
+      return finish(NextResponse.next());
+    }
     if (!authed || role !== "Admin") {
       const url = request.nextUrl.clone();
       url.pathname = "/login";

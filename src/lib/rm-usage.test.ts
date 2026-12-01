@@ -64,6 +64,12 @@ describe("inventory usage log", () => {
       "48 labels · 2 cartons",
     );
     assert.equal(usageQuantityLabel({ labels: 0, cartons: 0, boxes: 0 }), "");
+    assert.equal(
+      usageQuantityLabel({
+        packaging: { name: "Mailer", itemNumber: "CTN-00001", quantity: 10 },
+      }),
+      "10 × Mailer (CTN-00001)",
+    );
   });
 
   it("puts the latest use first", () => {

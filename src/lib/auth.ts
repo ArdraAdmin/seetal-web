@@ -13,6 +13,7 @@ import {
   normalizeEnvironments,
   type AppEnvironment,
 } from "./environment";
+import { salesModuleIds } from "./sales-extra-modules";
 
 export { AUTH_COOKIE, parseAuthCookie } from "./session";
 export { homePathForRole } from "./roles";
@@ -83,6 +84,8 @@ export function saveAuth(user: AuthUser, environment?: AppEnvironment | null): v
       environment: env,
       environments: normalized.environments,
       customUser: Boolean(normalized.customAccess),
+      modules:
+        normalized.role === "Sales" ? salesModuleIds(normalized.extraModules) : undefined,
     }),
   );
   document.cookie = `${AUTH_COOKIE}=${payload}; path=/; max-age=${maxAge}; SameSite=Lax`;

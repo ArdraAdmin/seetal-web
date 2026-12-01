@@ -80,7 +80,18 @@ export function usageQuantityLabel(entry: {
   labels?: number;
   cartons?: number;
   boxes?: number;
+  packaging?: {
+    name?: string;
+    itemNumber?: string;
+    quantity?: number;
+  };
 }) {
+  if (entry.packaging) {
+    const quantity = formatRmQty(Number(entry.packaging.quantity) || 0);
+    const name = entry.packaging.name || "Packaging";
+    const number = entry.packaging.itemNumber ? ` (${entry.packaging.itemNumber})` : "";
+    return `${quantity} × ${name}${number}`;
+  }
   const parts: string[] = [];
   const labels = Number(entry.labels) || 0;
   const cartons = Number(entry.cartons) || 0;
@@ -108,6 +119,7 @@ export function usageLogMatches(
     product?: NamedProduct;
     order?: NamedOrder;
     remarks?: string;
+    packaging?: { name?: string; itemNumber?: string };
   },
   query: string,
 ) {
@@ -119,6 +131,8 @@ export function usageLogMatches(
     product?.itemRef || "",
     usageOrderLabel(entry.order),
     entry.remarks || "",
+    entry.packaging?.name || "",
+    entry.packaging?.itemNumber || "",
   ]
     .join(" ")
     .toLowerCase();

@@ -8,16 +8,27 @@ import {
   CalendarDays,
   ClipboardList,
   Clock,
+  Banknote,
+  Building2,
+  Folders,
+  Image as ImageIcon,
   LayoutDashboard,
   LogOut,
   Menu,
+  Package,
   PackageCheck,
+  PackageX,
   PanelLeftClose,
   PanelLeftOpen,
+  RotateCcw,
   Settings,
+  ShieldCheck,
   Store,
+  Truck,
   TrendingUp,
   UserCircle,
+  UserSquare,
+  Warehouse,
   X,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
@@ -26,8 +37,45 @@ import {
   onSelectedSalesCompanyChange,
   salesWorkspaceDisplayName,
 } from "@/lib/sales-selected-company";
+import {
+  SALES_EXTRA_MODULES,
+  salesExtraModuleHref,
+  salesHasExtraModule,
+} from "@/lib/sales-extra-modules";
 
 type NavIcon = ComponentType<{ className?: string; strokeWidth?: number }>;
+
+const EXTRA_ICONS: Record<string, NavIcon> = {
+  dashboard: LayoutDashboard,
+  "drivers-vehicles": Truck,
+  "my-company": Building2,
+  stores: Store,
+  inventory: Package,
+  catalog: ImageIcon,
+  "stock-transfer": ArrowLeftRight,
+  approvals: ShieldCheck,
+  attendance: Clock,
+  hr: UserSquare,
+  "driver-deliveries": Truck,
+  "sales-lost": PackageX,
+  grv: RotateCcw,
+  categories: Folders,
+  payments: Banknote,
+  warehouse: Warehouse,
+  settings: Settings,
+};
+
+const EXTRA_NAV: { href: string; label: string; icon: NavIcon; moduleId: string }[] =
+  SALES_EXTRA_MODULES.flatMap((module) => {
+    const href = salesExtraModuleHref(module.id);
+    if (!href) return [];
+    return [{
+      href,
+      label: module.label,
+      icon: EXTRA_ICONS[module.id] || LayoutDashboard,
+      moduleId: module.id,
+    }];
+  });
 
 const NAV: { href: string; label: string; icon: NavIcon }[] = [
   { href: "/sales/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -41,6 +89,21 @@ const NAV: { href: string; label: string; icon: NavIcon }[] = [
   { href: "/sales/settings", label: "Settings", icon: Settings },
 ];
 
+function salesNav(
+  attendanceLocked: boolean,
+  extraModules: readonly string[] | undefined,
+) {
+  const extras = EXTRA_NAV.filter((item) =>
+    salesHasExtraModule({ extraModules }, item.moduleId),
+  );
+  if (attendanceLocked) {
+    return [...NAV.filter((item) => item.href === "/sales/attendance"), ...extras];
+  }
+  const accountAt = NAV.findIndex((item) => item.href === "/sales/account");
+  if (accountAt < 0) return [...NAV, ...extras];
+  return [...NAV.slice(0, accountAt), ...extras, ...NAV.slice(accountAt)];
+}
+
 const COLLAPSE_KEY = "stl_sales_sidebar_collapsed";
 
 export function SalesShell({
@@ -48,7 +111,7 @@ export function SalesShell({
   attendanceLocked = false,
 }: {
   children: React.ReactNode;
-  /** When true, only Attendance is available until the salesman checks in. */
+  /** When true, only Attendance and granted extra modules are available until check-in. */
   attendanceLocked?: boolean;
 }) {
   const { user, logout } = useAuth();
@@ -58,9 +121,7 @@ export function SalesShell({
   const [collapseReady, setCollapseReady] = useState(false);
   const [companyLabel, setCompanyLabel] = useState("");
 
-  const navItems = attendanceLocked
-    ? NAV.filter((item) => item.href === "/sales/attendance")
-    : NAV;
+  const navItems = salesNav(attendanceLocked, user?.extraModules);
 
   useEffect(() => {
     setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");

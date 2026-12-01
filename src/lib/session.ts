@@ -61,6 +61,8 @@ export type SessionCookie = {
   customUser?: boolean;
   /** Older sessions stored the grant here. New sign-ins omit it. */
   customAccess?: CustomAccess;
+  /** Top-level modules granted to a sales login. */
+  modules?: string[];
 };
 
 export function buildSessionCookie(input: {
@@ -73,6 +75,8 @@ export function buildSessionCookie(input: {
   environment?: string | null;
   environments?: string[];
   customUser?: boolean;
+  /** Top-level modules granted to a sales login. Field limits stay out of the cookie. */
+  modules?: string[];
 }): SessionCookie {
   return {
     token: input.token,
@@ -84,6 +88,7 @@ export function buildSessionCookie(input: {
     ...(input.environment ? { environment: input.environment } : {}),
     environments: input.environments,
     ...(input.customUser ? { customUser: true } : {}),
+    ...(input.modules && input.modules.length ? { modules: input.modules } : {}),
   };
 }
 

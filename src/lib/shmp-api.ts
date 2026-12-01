@@ -302,9 +302,20 @@ export type RmUsageLine = {
   balance?: number;
 };
 
+export type PackagingNeedLine = {
+  itemId: string;
+  kind: string;
+  name: string;
+  itemNumber: string;
+  quantityEach: number;
+  quantity: number;
+  balance?: number;
+};
+
 export type RmUsage = {
   cartonQty: number;
   lines: RmUsageLine[];
+  packaging?: PackagingNeedLine[];
   missingSetup: boolean;
   blockers?: string[];
 };
@@ -434,12 +445,245 @@ export const shmpPackStockLedger = (productId: string) =>
 
 export type PackStockUsageEntry = PackStockLedgerEntry & {
   product?: { itemName?: string; itemRef?: string } | string | null;
+  packaging?: {
+    name?: string;
+    itemNumber?: string;
+    kind?: string;
+    quantity?: number;
+  };
 };
 
 export const shmpPackStockUsage = (companyId?: string) =>
   shmpRequest<PackStockUsageEntry[]>(
     `/rm/pack-stock/usage${companyId ? `?companyId=${encodeURIComponent(companyId)}` : ""}`,
   );
+
+export type PackagingKind = "carton" | "label" | "box";
+
+export type PackagingPurchaseRecord = {
+  _id: string;
+  supplierName: string;
+  purchasePrice: number;
+  quantity: number;
+  purchaseDate?: string;
+  createdAt?: string;
+};
+
+export type PackagingItemRecord = {
+  _id: string;
+  kind: PackagingKind;
+  name: string;
+  itemNumber: string;
+  lengthMm?: number;
+  breadthMm?: number;
+  heightMm?: number;
+  ply?: string;
+  sellingPrice?: number;
+  paperType?: string;
+  gsm?: string;
+  boxType?: string;
+  boxSize?: string;
+  bladeType?: string;
+  artwork?: ProductArtworkFile[];
+  balance?: number;
+  latestPurchase?: PackagingPurchaseRecord | null;
+};
+
+export type PackagingOptionRecord = {
+  _id: string;
+  field: string;
+  value: string;
+};
+
+export type PackagingProductMap = {
+  _id?: string;
+  itemId: string;
+  quantity: number;
+  kind: PackagingKind;
+  name: string;
+  itemNumber: string;
+};
+
+export type PackagingLedgerRow = {
+  _id: string;
+  direction: "in" | "out";
+  quantity: number;
+  source?: string;
+  remarks?: string;
+  receiptDate?: string;
+  createdAt?: string;
+  order?: { tempOrderInvoiceNo?: string } | string | null;
+  product?: { itemName?: string; itemRef?: string } | string | null;
+  createdBy?: { name?: string } | string | null;
+};
+
+export type PackagingDetail = {
+  item: PackagingItemRecord;
+  balance: number;
+  purchases: PackagingPurchaseRecord[];
+  ledger: PackagingLedgerRow[];
+  usedBy: Array<{
+    productId: string;
+    itemName: string;
+    itemRef: string;
+    quantity: number;
+  }>;
+};
+
+export type PackagingUsageEntry = {
+  _id: string;
+  quantity: number;
+  source?: string;
+  remarks?: string;
+  receiptDate?: string;
+  createdAt?: string;
+  item?: { name?: string; itemNumber?: string; kind?: PackagingKind } | string | null;
+  product?: { itemName?: string; itemRef?: string } | string | null;
+  order?: { tempOrderInvoiceNo?: string } | string | null;
+  createdBy?: { name?: string } | string | null;
+};
+
+function packagingQuery(companyId?: string, extra?: Record<string, string>) {
+  const params = new URLSearchParams();
+  if (companyId) params.set("companyId", companyId);
+  for (const [key, value] of Object.entries(extra || {})) {
+    if (value) params.set(key, value);
+  }
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
+export const shmpPackagingItems = (companyId: string, kind?: PackagingKind) =>
+  shmpRequest<PackagingItemRecord[]>(
+    `/rm/packaging/items${packagingQuery(companyId, kind ? { kind } : undefined)}`,
+  );
+
+export const shmpPackagingItem = (id: string) =>
+  shmpRequest<PackagingDetail>(`/rm/packaging/items/${encodeURIComponent(id)}`);
+
+export const shmpCreatePackagingItem = (body: Record<string, unknown>) =>
+  shmpRequest<PackagingDetail>("/rm/packaging/items", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+export const shmpUpdatePackagingItem = (id: string, body: Record<string, unknown>) =>
+  shmpRequest<PackagingDetail>(`/rm/packaging/items/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+
+export const shmpDeletePackagingItem = (id: string) =>
+  shmpRequest<{ deleted: boolean }>(`/rm/packaging/items/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+
+export const shmpPackagingOptions = (companyId: string, field: string) =>
+  shmpRequest<PackagingOptionRecord[]>(
+    `/rm/packaging/options${packagingQuery(companyId, { field })}`,
+  );
+
+export const shmpAddPackagingOption = (body: {
+  companyId: string;
+  field: string;
+  value: string;
+}) =>
+  shmpRequest<{ field: string; value: string }>("/rm/packaging/options", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+export const shmpPackagingPurchase = (id: string, body: Record<string, unknown>) =>
+  shmpRequest<PackagingDetail>(`/rm/packaging/items/${encodeURIComponent(id)}/purchases`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+export const shmpPackagingAdjust = (id: string, body: Record<string, unknown>) =>
+  shmpRequest<PackagingDetail>(`/rm/packaging/items/${encodeURIComponent(id)}/adjustments`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+export const shmpSetPackagingUsage = (
+  id: string,
+  products: Array<{ productId: string; quantity: number }>,
+) =>
+  shmpRequest<PackagingDetail>(`/rm/packaging/items/${encodeURIComponent(id)}/usage`, {
+    method: "PUT",
+    body: JSON.stringify({ products }),
+  });
+
+export const shmpPackagingMaps = (productId: string) =>
+  shmpRequest<PackagingProductMap[]>(
+    `/rm/packaging/products/${encodeURIComponent(productId)}/maps`,
+  );
+
+export const shmpPackagingUsage = (companyId?: string) =>
+  shmpRequest<PackagingUsageEntry[]>(
+    `/rm/packaging/usage${packagingQuery(companyId)}`,
+  );
+
+type ArtworkPresign = {
+  uploadUrl?: string;
+  key?: string;
+  fileName?: string;
+  contentType?: string;
+  headers?: Record<string, string>;
+};
+
+export async function uploadPackagingArtwork(itemId: string, file: File) {
+  const intent = await shmpRequest<ArtworkPresign>(
+    `/rm/packaging/items/${encodeURIComponent(itemId)}/artwork/presign`,
+    {
+      method: "POST",
+      body: JSON.stringify({ fileName: file.name, size: file.size }),
+    },
+  );
+  const uploadUrl = String(intent.uploadUrl || "").trim();
+  const key = String(intent.key || "").trim();
+  const fileName = String(intent.fileName || file.name).trim();
+  const contentType = String(intent.contentType || "").trim();
+  if (!uploadUrl || !key || !contentType) {
+    throw new Error("Artwork upload could not be prepared");
+  }
+  const putHeaders = new Headers();
+  const signedHeaders =
+    intent.headers && typeof intent.headers === "object" ? intent.headers : {};
+  for (const [header, value] of Object.entries(signedHeaders)) {
+    if (value) putHeaders.set(header, String(value));
+  }
+  if (!putHeaders.has("Content-Type")) putHeaders.set("Content-Type", contentType);
+  if (!putHeaders.has("x-amz-server-side-encryption")) {
+    putHeaders.set("x-amz-server-side-encryption", "AES256");
+  }
+  let putRes: Response;
+  try {
+    putRes = await fetch(uploadUrl, { method: "PUT", body: file, headers: putHeaders });
+  } catch {
+    throw new Error(
+      "Could not upload artwork to storage. If this keeps failing, S3 CORS may need PUT from this site.",
+    );
+  }
+  if (!putRes.ok) throw new Error(`Artwork storage upload failed (${putRes.status})`);
+  return shmpRequest<{ artwork: ProductArtworkFile[] }>(
+    `/rm/packaging/items/${encodeURIComponent(itemId)}/artwork/confirm`,
+    {
+      method: "POST",
+      body: JSON.stringify({ key, fileName, contentType, size: file.size }),
+    },
+  );
+}
+
+export function deletePackagingArtwork(itemId: string, index: number) {
+  return shmpRequest<{ artwork: ProductArtworkFile[] }>(
+    `/rm/packaging/items/${encodeURIComponent(itemId)}/artwork/delete`,
+    {
+      method: "POST",
+      body: JSON.stringify({ index }),
+    },
+  );
+}
 
 export const shmpPackStockMove = (body: {
   companyId?: string;

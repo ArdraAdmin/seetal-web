@@ -31,6 +31,7 @@ import { isObjectId } from "./approval";
 import { normalizeArtwork } from "./product-artwork";
 import { asProductList, asStoreList, cartTotals, cartUnitPriceEdited, lineAggregate } from "./sales";
 import { companyIds, salesField } from "./profiles";
+import { sanitizeSalesExtraModules } from "./sales-extra-modules";
 import {
   companyQueryPayload,
   filterAllowedProducts,
@@ -295,6 +296,10 @@ function authUserFromPayload(
     field?.warehouse && typeof field.warehouse === "object"
       ? (field.warehouse as Record<string, unknown>)
       : null;
+  const salesRecord =
+    field?.sales && typeof field.sales === "object"
+      ? (field.sales as Record<string, unknown>)
+      : null;
   const role = String(data.role ?? "");
   const driverId = data.driverId
     ? String(data.driverId)
@@ -330,6 +335,10 @@ function authUserFromPayload(
       data.customAccess == null
         ? undefined
         : (readCustomAccess(data.customAccess) ?? undefined),
+    extraModules:
+      role === "Sales"
+        ? sanitizeSalesExtraModules(salesRecord?.extraModules)
+        : undefined,
     warehouseLists:
       role === "Warehouse" ? warehouseListFlagsFromRecord(warehouseRecord) : undefined,
   };

@@ -8,6 +8,7 @@ import {
   type StoreDocumentRequestRow,
 } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
+import { salesCanReviewApprovals } from "@/lib/sales-extra-modules";
 import { useToast } from "@/components/Toast";
 import { Card, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { formatTradeLicenseDate } from "@/lib/store-documents";
@@ -45,7 +46,7 @@ export function StoreDocumentRequestQueue({
   const [note, setNote] = useState("");
 
   const load = useCallback(async () => {
-    if (!user?.id || user.role !== "Admin") {
+    if (!user?.id || !salesCanReviewApprovals(user)) {
       setRows([]);
       setLoading(false);
       return;
@@ -65,7 +66,7 @@ export function StoreDocumentRequestQueue({
     void load();
   }, [load]);
 
-  if (user?.role !== "Admin") return null;
+  if (!salesCanReviewApprovals(user)) return null;
   if (!loading && rows.length === 0) return null;
 
   async function onApprove(row: StoreDocumentRequestRow) {

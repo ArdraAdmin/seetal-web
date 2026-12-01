@@ -39,6 +39,7 @@ import {
 } from "@/lib/approval";
 import { canAccessEnvironment, isSuperAdmin, isTrackingAdmin } from "@/lib/auth";
 import { companyKeysWithModule, portalFieldVisible, sellingModuleVisible } from "@/lib/custom-users";
+import { salesFieldOn, salesHasExtraModule } from "@/lib/sales-extra-modules";
 import { canSeeBiometricDevices } from "@/lib/shmp-permissions";
 import { categoryCompanyHref } from "@/lib/categories";
 import {
@@ -317,6 +318,22 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const canSeeTracking = isTrackingAdmin(user) && trackingUnlocked;
 
   function itemVisible(item: NavItem) {
+    if (user?.role === "Sales") {
+      if (
+        item.fullAdminOnly ||
+        item.trackingOnly ||
+        item.superAdminOnly ||
+        item.lavOnly ||
+        !item.moduleId ||
+        !salesHasExtraModule(user, item.moduleId)
+      ) {
+        return false;
+      }
+      if (item.fieldId && !salesFieldOn(user.extraModules, item.moduleId, item.fieldId)) {
+        return false;
+      }
+      return true;
+    }
     if (item.href === "/admin/biometric") return canSeeBiometricDevices(user);
     if (user?.customAccess) {
       if (!item.moduleId || !sellingModuleVisible(user.customAccess, item.moduleId)) {
@@ -456,6 +473,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
         <nav className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
           <ul className="space-y-1">
+            {user?.role === "Sales" ? (
+              <li>
+                <Link
+                  href="/sales"
+                  title="Sales tools"
+                  onClick={() => setMobileOpen(false)}
+                  className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-black hover:bg-white/50 ${
+                    collapsed ? "lg:justify-center lg:px-2" : ""
+                  }`}
+                >
+                  <Store className="h-4 w-4 shrink-0 text-black" strokeWidth={1.75} />
+                  <span className={collapsed ? "lg:hidden" : undefined}>Sales tools</span>
+                </Link>
+              </li>
+            ) : null}
             {navEntries.map((entry) => {
               if (entry.kind === "link") {
                 const item = entry.item;

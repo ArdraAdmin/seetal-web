@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
-import { FileText, Trash2 } from "lucide-react";
+import { DragEvent, useEffect, useId, useRef, useState } from "react";
+import { FileText, Trash2, Upload } from "lucide-react";
 import { deleteProductArtwork, uploadProductArtwork } from "@/lib/api";
 import {
   MAX_ARTWORK_FILES,
@@ -46,12 +46,14 @@ function ArtworkPreview({
 
 export function ProductArtworkGallery({
   artwork,
+  emptyText = "No artwork for this product.",
 }: {
   artwork?: unknown;
+  emptyText?: string;
 }) {
   const files = normalizeArtwork(artwork);
   if (files.length === 0) {
-    return <p className="text-sm text-slate-500">No artwork for this product.</p>;
+    return <p className="text-sm text-slate-500">{emptyText}</p>;
   }
   return (
     <ul className="space-y-2">
@@ -90,20 +92,36 @@ export function ProductArtworkField({
   productId,
   onChange,
   onPendingFiles,
+  uploadFile,
+  removeFile,
+  description,
+  recordName = "product",
+  emptyStyle = "text",
 }: {
   artwork?: unknown;
   productId?: string;
   onChange?: (artwork: ProductArtworkFile[]) => void;
   onPendingFiles?: (files: File[]) => void;
+  uploadFile?: (file: File) => Promise<ProductArtworkFile[]>;
+  removeFile?: (index: number) => Promise<ProductArtworkFile[]>;
+  description?: string;
+  recordName?: string;
+  emptyStyle?: "text" | "panel";
 }) {
   const inputId = useId();
   const { toast } = useToast();
   const saved = normalizeArtwork(artwork);
   const [pending, setPendingState] = useState<{ file: File; previewUrl: string }[]>([]);
   const pendingRef = useRef(pending);
+  const dragDepth = useRef(0);
+  const [dragOver, setDragOver] = useState(false);
   const [busy, setBusy] = useState(false);
-  const displayedCount = productId ? saved.length : pending.length;
+  const persisted = Boolean(productId || uploadFile);
+  const displayedCount = persisted ? saved.length : pending.length;
   const remaining = MAX_ARTWORK_FILES - displayedCount;
+  const hint =
+    description ||
+    `Up to 5 design files, separate from product photos. PDF, AI, EPS, ZIP, JPEG, PNG, or WebP, up to ${MAX_ARTWORK_MB} MB each. Artwork is not used as the catalog thumbnail.`;
 
   useEffect(() => {
     return () => {
@@ -134,11 +152,11 @@ export function ProductArtworkField({
     if (!list) return;
     const incoming = Array.from(list);
     if (incoming.length === 0) return;
-    const room = productId
+    const room = persisted
       ? MAX_ARTWORK_FILES - saved.length
       : MAX_ARTWORK_FILES - pending.length;
     if (room <= 0) {
-      toast("Maximum of 5 artwork files per product", "error");
+      toast(`Maximum of 5 artwork files per ${recordName}`, "error");
       return;
     }
     const selected: File[] = [];
@@ -152,23 +170,35 @@ export function ProductArtworkField({
     }
     if (selected.length === 0) return;
     if (incoming.length > room) {
-      toast("Maximum of 5 artwork files per product", "error");
+      toast(`Maximum of 5 artwork files per ${recordName}`, "error");
     }
-    if (productId) {
+    if (persisted) {
       void uploadFiles(selected);
       return;
     }
     setPending([...pending.map((item) => item.file), ...selected]);
   }
 
+  function takeDroppedFiles(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    dragDepth.current = 0;
+    setDragOver(false);
+    if (busy || remaining <= 0) return;
+    chooseFiles(event.dataTransfer.files);
+  }
+
   async function uploadFiles(files: File[]) {
-    if (!productId) return;
+    if (!persisted) return;
     setBusy(true);
     try {
       let last: ProductArtworkFile[] = saved;
       for (const file of files) {
-        const savedArtwork = await uploadProductArtwork(productId, file);
-        last = savedArtwork.artwork;
+        if (uploadFile) {
+          last = await uploadFile(file);
+        } else if (productId) {
+          const savedArtwork = await uploadProductArtwork(productId, file);
+          last = savedArtwork.artwork;
+        }
       }
       onChange?.(last);
       toast(
@@ -184,12 +214,16 @@ export function ProductArtworkField({
 
   async function removeSaved(index: number) {
     const file = saved[index];
-    if (!file || !productId) return;
+    if (!file || !persisted) return;
     if (!confirm(`Remove ${file.fileName}?`)) return;
     setBusy(true);
     try {
-      const savedArtwork = await deleteProductArtwork(productId, index);
-      onChange?.(savedArtwork.artwork);
+      const next = removeFile
+        ? await removeFile(index)
+        : productId
+          ? (await deleteProductArtwork(productId, index)).artwork
+          : saved;
+      onChange?.(next);
       toast("Artwork removed", "success");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Could not remove artwork", "error");
@@ -198,7 +232,7 @@ export function ProductArtworkField({
     }
   }
 
-  const rows = productId
+  const rows = persisted
     ? saved.map((file) => ({
         key: `${file.fileName}-${file.url}`,
         name: file.fileName,
@@ -214,17 +248,47 @@ export function ProductArtworkField({
         image: Boolean(item.previewUrl),
       }));
 
+  const showPanel = emptyStyle === "panel" && rows.length === 0 && remaining > 0;
+
   return (
-    <div className="space-y-3 rounded-lg border border-line bg-white p-4 sm:col-span-2 lg:col-span-3">
+    <div
+      className={`space-y-3 rounded-lg border bg-white p-4 sm:col-span-2 lg:col-span-3 ${
+        dragOver ? "border-brand ring-2 ring-brand" : "border-line"
+      }`}
+      onDragEnter={
+        emptyStyle === "panel"
+          ? (event) => {
+              event.preventDefault();
+              dragDepth.current += 1;
+              setDragOver(true);
+            }
+          : undefined
+      }
+      onDragOver={
+        emptyStyle === "panel"
+          ? (event) => {
+              event.preventDefault();
+            }
+          : undefined
+      }
+      onDragLeave={
+        emptyStyle === "panel"
+          ? () => {
+              dragDepth.current -= 1;
+              if (dragDepth.current <= 0) {
+                dragDepth.current = 0;
+                setDragOver(false);
+              }
+            }
+          : undefined
+      }
+      onDrop={emptyStyle === "panel" ? takeDroppedFiles : undefined}
+    >
       <div className="space-y-1">
         <label htmlFor={inputId} className="block text-[13px] font-medium text-slate-700">
           Artwork
         </label>
-        <p className="text-xs text-slate-500">
-          Up to 5 design files, separate from product photos. PDF, AI, EPS, ZIP,
-          JPEG, PNG, or WebP, up to {MAX_ARTWORK_MB} MB each. Artwork is not used
-          as the catalog thumbnail.
-        </p>
+        <p className="text-xs text-slate-500">{hint}</p>
       </div>
       {rows.length > 0 ? (
         <ul className="space-y-2">
@@ -240,7 +304,7 @@ export function ProductArtworkField({
                   <p className="text-xs text-slate-500">{formatArtworkSize(row.size)}</p>
                 ) : null}
               </div>
-              {productId && saved[index]?.url ? (
+              {persisted && saved[index]?.url ? (
                 <a
                   href={saved[index].url}
                   target="_blank"
@@ -256,7 +320,7 @@ export function ProductArtworkField({
                 disabled={busy}
                 aria-label={`Remove ${row.name}`}
                 onClick={() => {
-                  if (!productId) {
+                  if (!persisted) {
                     setPending(
                       pending
                         .filter((_, itemIndex) => itemIndex !== index)
@@ -272,10 +336,21 @@ export function ProductArtworkField({
             </li>
           ))}
         </ul>
+      ) : showPanel ? (
+        <label
+          htmlFor={inputId}
+          className="flex min-h-32 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-line bg-[#f7f5f0] px-4 py-6 text-center hover:bg-white"
+        >
+          <Upload className="h-5 w-5 text-slate-400" strokeWidth={1.75} />
+          <span className="text-sm font-medium text-slate-700">
+            {busy ? "Uploading…" : "Add artwork"}
+          </span>
+          <span className="text-xs text-slate-500">Drop files here, or click to browse</span>
+        </label>
       ) : (
         <p className="text-sm text-slate-500">No artwork added yet.</p>
       )}
-      {remaining > 0 ? (
+      {showPanel ? null : remaining > 0 ? (
         <label
           htmlFor={inputId}
           className="inline-flex min-h-10 cursor-pointer items-center rounded-lg border border-dashed border-line bg-[#f7f5f0] px-3 py-2 text-sm font-medium text-slate-600 hover:bg-white"
@@ -283,7 +358,9 @@ export function ProductArtworkField({
           {busy ? "Uploading…" : `Add artwork (${displayedCount}/5)`}
         </label>
       ) : (
-        <p className="text-xs text-slate-500">This product already has 5 artwork files.</p>
+        <p className="text-xs text-slate-500">
+          This {recordName} already has 5 artwork files.
+        </p>
       )}
       <input
         id={inputId}

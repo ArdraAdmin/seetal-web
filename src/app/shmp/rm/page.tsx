@@ -27,9 +27,11 @@ import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import { RmSectionNav } from "./section-nav";
 import {
   shmpApproveRm,
+  shmpPackagingUsage,
   shmpPackStockUsage,
   shmpRejectRm,
   shmpRmApprovals,
+  type PackagingUsageEntry,
   type PackStockUsageEntry,
   type RmApproval,
 } from "@/lib/shmp-api";
@@ -43,6 +45,30 @@ function orderInvoice(value: RmApproval["order"]) {
   if (!value) return "";
   if (typeof value === "string") return "Linked order";
   return value.tempOrderInvoiceNo || "Linked order";
+}
+
+function packagingUsageRow(row: PackagingUsageEntry): PackStockUsageEntry {
+  const item = row.item && typeof row.item === "object" ? row.item : null;
+  return {
+    _id: row._id,
+    direction: "out",
+    labels: 0,
+    cartons: 0,
+    boxes: 0,
+    source: row.source,
+    remarks: row.remarks,
+    receiptDate: row.receiptDate,
+    createdAt: row.createdAt,
+    order: row.order,
+    createdBy: row.createdBy,
+    product: row.product,
+    packaging: {
+      name: item?.name || "",
+      itemNumber: item?.itemNumber || "",
+      kind: item?.kind,
+      quantity: row.quantity,
+    },
+  };
 }
 
 function productName(
@@ -71,11 +97,12 @@ export default function ShmpRmPage() {
   }, [query, usage]);
 
   async function refresh(cid = companyId) {
-    const [nextUsage, nextApprovals] = await Promise.all([
+    const [nextUsage, packagingUsage, nextApprovals] = await Promise.all([
       shmpPackStockUsage(cid || undefined),
+      shmpPackagingUsage(cid || undefined),
       shmpRmApprovals("pending"),
     ]);
-    setUsage(nextUsage);
+    setUsage([...packagingUsage.map(packagingUsageRow), ...nextUsage]);
     setApprovals(nextApprovals);
   }
 
@@ -151,7 +178,7 @@ export default function ShmpRmPage() {
       <RmSectionNav />
       <PageHeader
         title="RM Store"
-        subtitle="Newest first. Each row is inventory that left stock, and the order it was used on."
+        subtitle="Newest first. Each row is packaging that left stock when a label check was approved, or an earlier stock movement."
       />
       {error ? (
         <p className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
@@ -266,6 +293,14 @@ export default function ShmpRmPage() {
                     </div>
                   </div>
                   <ul className="mt-3 space-y-1 text-sm text-slate-700">
+                    {(requirement?.packaging || []).map((line) => (
+                      <li key={`${row._id}-${line.itemId}`}>
+                        {line.itemNumber} {line.name}: {formatRmQty(line.quantity)}
+                        {line.balance == null
+                          ? ""
+                          : ` · ${formatRmQty(line.balance)} in stock`}
+                      </li>
+                    ))}
                     {(requirement?.lines || []).map((line) => (
                       <li key={`${row._id}-${line.materialId}`}>
                         {line.kind}: {line.name || line.code} · {formatRmQty(line.quantity)}
@@ -274,8 +309,8 @@ export default function ShmpRmPage() {
                           : ` · ${formatRmQty(line.balance)} in stock`}
                       </li>
                     ))}
-                    {!requirement?.lines.length ? (
-                      <li>No carton or label quantity is set up for this item.</li>
+                    {!requirement?.lines.length && !requirement?.packaging?.length ? (
+                      <li>No packaging is mapped to this item.</li>
                     ) : null}
                   </ul>
                   {blockers.length ? (

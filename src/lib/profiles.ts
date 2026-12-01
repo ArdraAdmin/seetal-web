@@ -7,6 +7,7 @@ type SalesField = {
   address?: string;
   accessToInv?: boolean;
   company?: unknown;
+  extraModules?: unknown;
 };
 
 type WarehouseField = {

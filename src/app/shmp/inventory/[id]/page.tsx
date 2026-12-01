@@ -30,8 +30,10 @@ import {
   shmpDeleteInventory,
   shmpCategories,
   shmpInventoryProduct,
+  shmpPackagingMaps,
   shmpStores,
   shmpUpdateInventory,
+  type PackagingProductMap,
   type ShmpInventoryProduct,
   type ShmpStore,
 } from "@/lib/shmp-api";
@@ -54,14 +56,6 @@ import {
   storeNameOf,
   type ProductFormState,
 } from "../product-form";
-
-function rmMasterLabel(product: ShmpInventoryProduct) {
-  const raw = product.packStockMaster;
-  if (!raw) return "This item";
-  if (typeof raw === "string") return "Selected RM master";
-  const name = raw.itemName || "Selected RM master";
-  return raw.itemRef ? `${name} · ${raw.itemRef}` : name;
-}
 
 function formatWhen(value?: string) {
   if (!value) return "—";
@@ -108,6 +102,7 @@ function InventoryItemDetail() {
   const id = String(params?.id || "");
 
   const [product, setProduct] = useState<ShmpInventoryProduct | null>(null);
+  const [packagingMaps, setPackagingMaps] = useState<PackagingProductMap[]>([]);
   const [groups, setGroups] = useState<CategoryGroup[]>([]);
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
   const [stores, setStores] = useState<ShmpStore[]>([]);
@@ -125,8 +120,12 @@ function InventoryItemDetail() {
     setLoading(true);
     setError(null);
     try {
-      const data = await shmpInventoryProduct(id);
+      const [data, maps] = await Promise.all([
+        shmpInventoryProduct(id),
+        shmpPackagingMaps(id),
+      ]);
       setProduct(data);
+      setPackagingMaps(maps);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load product");
       setProduct(null);
@@ -161,12 +160,12 @@ function InventoryItemDetail() {
   }, []);
 
   useEffect(() => {
-    if (product) setEditForm(formFromProduct(product, groups));
-  }, [product, groups]);
+    if (product) setEditForm(formFromProduct(product, groups, packagingMaps));
+  }, [product, groups, packagingMaps]);
 
   function startEdit() {
     if (!product) return;
-    setEditForm(formFromProduct(product, groups));
+    setEditForm(formFromProduct(product, groups, packagingMaps));
     setEditing(true);
   }
 
@@ -292,15 +291,6 @@ function InventoryItemDetail() {
               stores={stores}
               loadingCategories={loadingCategories}
               loadingCompanies={loadingCompanies}
-              productId={product._id}
-              packStockMasterLabel={
-                product.packStockMaster &&
-                typeof product.packStockMaster === "object"
-                  ? [product.packStockMaster.itemName, product.packStockMaster.itemRef]
-                      .filter(Boolean)
-                      .join(" · ")
-                  : ""
-              }
             />
             <div className="flex flex-wrap gap-2">
               <PrimaryButton type="submit" disabled={saving}>
@@ -382,18 +372,18 @@ function InventoryItemDetail() {
                 label="Pieces per carton"
                 value={product.ratio}
               />
-              <DetailField label="RM master" value={rmMasterLabel(product)} />
               <DetailField
-                label="Labels per carton"
-                value={product.packingLabels}
-              />
-              <DetailField
-                label="Inners (Boxes) per carton"
-                value={product.packingInners}
-              />
-              <DetailField
-                label="Outers (Cartons) per carton"
-                value={product.packingOuters}
+                label="Packaging per carton"
+                value={
+                  packagingMaps.length
+                    ? packagingMaps
+                        .map(
+                          (row) =>
+                            `${row.itemNumber} ${row.name} × ${row.quantity}`,
+                        )
+                        .join(", ")
+                    : "None"
+                }
               />
               {showPrice ? (
               <DetailField

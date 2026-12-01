@@ -12,6 +12,7 @@ import { StoreRequestQueue } from "@/components/StoreRequestQueue";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
 import { shmpActionOn } from "@/lib/shmp-permissions";
+import { salesCanReviewApprovals } from "@/lib/sales-extra-modules";
 import {
   Card,
   EmptyState,
@@ -22,10 +23,19 @@ import {
   SecondaryButton,
 } from "@/components/ui";
 
-export function ApprovalsBoard({ companyId }: { companyId?: string }) {
+export function ApprovalsBoard({
+  companyId,
+  detailBase = "/admin/approvals",
+}: {
+  companyId?: string;
+  detailBase?: string;
+}) {
   const { toast } = useToast();
   const { user } = useAuth();
-  const canDecide = !companyId || shmpActionOn(user?.customAccess, "approvals", "approve");
+  const canDecide =
+    user?.role === "Sales"
+      ? salesCanReviewApprovals(user)
+      : !companyId || shmpActionOn(user?.customAccess, "approvals", "approve");
   const [orders, setOrders] = useState<ApprovalOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -123,12 +133,12 @@ export function ApprovalsBoard({ companyId }: { companyId?: string }) {
                   isRejecting ? "sm:col-span-2 lg:col-span-3" : ""
                 }`}
               >
-                <Link href={`/admin/approvals/${order._id}`} className="block min-w-0">
+                <Link href={`${detailBase}/${order._id}`} className="block min-w-0">
                   <ApprovalSummary order={order} showSalesman />
                 </Link>
                 <div className="mt-auto flex flex-wrap gap-2 pt-3">
                   <Link
-                    href={`/admin/approvals/${order._id}`}
+                    href={`${detailBase}/${order._id}`}
                     className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
                   >
                     View

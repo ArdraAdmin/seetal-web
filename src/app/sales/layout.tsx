@@ -21,6 +21,7 @@ import {
   loadSalesWorkspace,
   onSelectedSalesCompanyChange,
 } from "@/lib/sales-selected-company";
+import { isSalesExtraModulePath } from "@/lib/sales-extra-modules";
 import { useRequireRole } from "@/lib/use-require-role";
 
 export default function SalesLayout({
@@ -33,6 +34,7 @@ export default function SalesLayout({
   const pathname = usePathname();
   const isCompanyPage = pathname === "/sales/company";
   const isAttendancePage = pathname === "/sales/attendance";
+  const isExtraModulePage = isSalesExtraModulePath(pathname);
   const needsWorkspace =
     pathname === "/sales" || pathname.startsWith("/sales/stores");
   const needsInventory = pathname.startsWith("/sales/stores");
@@ -115,10 +117,18 @@ export default function SalesLayout({
 
   useEffect(() => {
     if (loading || !user || user.role !== "Sales" || !attendanceReady) return;
-    if (!checkedIn && !isAttendancePage) {
+    if (!checkedIn && !isAttendancePage && !isExtraModulePage) {
       router.replace("/sales/attendance");
     }
-  }, [loading, user, attendanceReady, checkedIn, isAttendancePage, router]);
+  }, [
+    loading,
+    user,
+    attendanceReady,
+    checkedIn,
+    isAttendancePage,
+    isExtraModulePage,
+    router,
+  ]);
 
   useEffect(() => {
     if (loading || !user || user.role !== "Sales" || !companyReady) return;
@@ -179,7 +189,7 @@ export default function SalesLayout({
     );
   }
 
-  if (!checkedIn && !isAttendancePage) {
+  if (!checkedIn && !isAttendancePage && !isExtraModulePage) {
     return (
       <div className="min-h-dvh bg-background p-4 sm:p-6">
         <LoadingState label="Opening check-in…" />
@@ -187,7 +197,7 @@ export default function SalesLayout({
     );
   }
 
-  if (!checkedIn && isAttendancePage) {
+  if (!checkedIn && (isAttendancePage || isExtraModulePage)) {
     return <SalesShell attendanceLocked>{children}</SalesShell>;
   }
 
