@@ -13,6 +13,7 @@ import {
   Folders,
   PackageX,
   LayoutDashboard,
+  ListTodo,
   LogOut,
   MapPinned,
   Menu,
@@ -133,6 +134,7 @@ const CATEGORY_CHILDREN: NavItem[] = INVENTORY_COMPANY_KEYS.map((key) => ({
 
 const NAV: NavEntry[] = [
   { kind: "link", item: { href: "/admin", label: "KPI dashboard", icon: LayoutDashboard, moduleId: "dashboard" } },
+  { kind: "link", item: { href: "/admin/tasks", label: "Tasks", icon: ListTodo, moduleId: "tasks" } },
   {
     kind: "link",
     item: {

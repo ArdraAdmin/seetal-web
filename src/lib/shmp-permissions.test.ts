@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  canDownloadShmpInvoice,
   canEditShmpOrder,
   canRmStockIn,
   canRmStockOut,
@@ -123,6 +124,7 @@ describe("SHMP permission grants", () => {
   it("defaults orders value and edit off when the module is newly enabled", () => {
     const orders = grantWhenEnabled("orders");
     assert.equal("edit" in orders && orders.edit, false);
+    assert.equal("downloadInvoice" in orders && orders.downloadInvoice, false);
     assert.equal(
       "fields" in orders && orders.fields.showOrderValue,
       false,
@@ -143,6 +145,7 @@ describe("SHMP permission grants", () => {
     };
     assert.equal(shmpFieldOn(access, "orders", "showOrderValue"), true);
     assert.equal(shmpActionOn(access, "orders", "edit"), true);
+    assert.equal(shmpActionOn(access, "orders", "downloadInvoice"), false);
     assert.equal(canSeeShmpOrderValue({ role: "Admin" }), true);
     assert.equal(canEditShmpOrder({ role: "Admin" }), true);
     assert.equal(
@@ -204,6 +207,39 @@ describe("SHMP permission grants", () => {
               orders: { fields: { showOrderValue: false }, edit: true },
             },
           },
+        },
+      }),
+      true,
+    );
+    assert.equal(canDownloadShmpInvoice({ role: "Admin" }), true);
+    assert.equal(
+      canDownloadShmpInvoice({
+        role: "Admin",
+        customAccess: access,
+      }),
+      false,
+    );
+    const withDownload = sanitizeShmpPermissions({
+      version: 1,
+      shmp: {
+        orders: {
+          fields: { showOrderValue: false },
+          edit: false,
+          downloadInvoice: true,
+        },
+      },
+    });
+    assert.equal(withDownload.ok, true);
+    if (!withDownload.ok) return;
+    assert.equal(withDownload.permissions.shmp.orders?.downloadInvoice, true);
+    assert.equal(
+      canDownloadShmpInvoice({
+        role: "User",
+        customAccess: {
+          companies: ["shmp"],
+          modules: { shmp: ["orders"] },
+          explicit: true,
+          permissions: withDownload.permissions,
         },
       }),
       true,

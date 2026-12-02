@@ -709,6 +709,41 @@ export type ShmpOrderProgress = {
   remaining?: number;
 };
 
+export async function downloadShmpOrderInvoice(orderId: string, fileName: string) {
+  const user = getStoredAuth();
+  const sentToken = Boolean(user?.token);
+  const headers: Record<string, string> = {};
+  if (user?.token) {
+    headers.Authorization = user.token;
+    headers["auth-token"] = user.token;
+  }
+  const res = await fetch(
+    `${API_BASE}/shmp/orders/${encodeURIComponent(orderId)}/invoice`,
+    { cache: "no-store", headers },
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    let body: unknown = text;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = text;
+    }
+    if (sentToken) noteRejectedSession(res.status);
+    throw new Error(describeApiError(body, `Request failed (${res.status})`));
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  const name = fileName.trim() || "invoice.xlsx";
+  anchor.href = url;
+  anchor.download = name.toLowerCase().endsWith(".xlsx") ? name : `${name}.xlsx`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 export const shmpOrders = async (params?: Record<string, string>) => {
   const q = new URLSearchParams(params || {});
   const qs = q.toString();

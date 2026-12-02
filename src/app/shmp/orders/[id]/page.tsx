@@ -24,11 +24,12 @@ import {
 } from "@/lib/shmp-order-deliveries";
 import {
   cachedShmpOrderDetail,
+  downloadShmpOrderInvoice,
   shmpCancelOrder,
   shmpDeliveries,
   shmpOrderDetail,
 } from "@/lib/shmp-api";
-import { canEditShmpOrder } from "@/lib/shmp-permissions";
+import { canDownloadShmpInvoice, canEditShmpOrder } from "@/lib/shmp-permissions";
 import {
   cartonProgressLabel,
   dispatchFromLines,
@@ -79,6 +80,7 @@ export default function ShmpOrderDetailPage() {
   const params = useParams();
   const { user } = useAuth();
   const canEdit = canEditShmpOrder(user);
+  const canDownloadInvoice = canDownloadShmpInvoice(user);
   const orderId = String(params?.id || "");
   const cached = cachedShmpOrderDetail(orderId) as OrderDetail | undefined;
   const [detail, setDetail] = useState<OrderDetail | null>(cached || null);
@@ -88,6 +90,7 @@ export default function ShmpOrderDetailPage() {
   const [loading, setLoading] = useState(!cached);
   const [deliverOpen, setDeliverOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [downloadingInvoice, setDownloadingInvoice] = useState(false);
 
   async function loadDetail() {
     if (!orderId) return;
@@ -148,6 +151,20 @@ export default function ShmpOrderDetailPage() {
     dispatch.section !== "delivered";
   const itemLines = sortOrderLinesPendingFirst(detail?.lines || []);
 
+  async function downloadInvoice() {
+    if (!orderId || downloadingInvoice) return;
+    setDownloadingInvoice(true);
+    setError(null);
+    try {
+      const name = String(invoice).replace(/[\\/:*?"<>|]+/g, "-");
+      await downloadShmpOrderInvoice(orderId, `${name}.xlsx`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not download invoice");
+    } finally {
+      setDownloadingInvoice(false);
+    }
+  }
+
   async function cancelOrder() {
     if (!orderId || cancelling) return;
     const confirmed = window.confirm(
@@ -205,6 +222,16 @@ export default function ShmpOrderDetailPage() {
           ) : null}
         </div>
         <div className="flex flex-wrap gap-2">
+          {canDownloadInvoice ? (
+            <button
+              type="button"
+              disabled={downloadingInvoice}
+              onClick={() => void downloadInvoice()}
+              className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium disabled:opacity-60"
+            >
+              {downloadingInvoice ? "Downloading…" : "Invoice"}
+            </button>
+          ) : null}
           {canEdit && !cancelled && dispatch.section !== "delivered" ? (
             <Link
               href={`/shmp/orders/${orderId}/edit`}

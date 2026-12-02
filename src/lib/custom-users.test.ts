@@ -63,6 +63,8 @@ describe("custom user access", () => {
     if (!access.ok) return;
     assert.equal(canCustomUserAccessPath(access.access, "/admin/inventory/new"), true);
     assert.equal(canCustomUserAccessPath(access.access, "/admin/hr"), false);
+    assert.equal(canCustomUserAccessPath(access.access, "/admin/tasks"), false);
+    assert.equal(canCustomUserAccessPath(access.access, "/shmp/tasks"), false);
     assert.equal(canCustomUserAccessPath(access.access, "/admin/users"), false);
     assert.equal(customUserRestrictedPath("/admin/users"), true);
     assert.equal(customUserRestrictedPath("/shmp/users/new"), true);

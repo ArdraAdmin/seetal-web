@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
-import { LogOut, Menu, Truck, X } from "lucide-react";
+import { ListTodo, LogOut, Menu, Truck, X } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
 import { useAuth } from "./AuthProvider";
 
@@ -11,6 +11,7 @@ type NavIcon = ComponentType<{ className?: string; strokeWidth?: number }>;
 
 const NAV: { href: string; label: string; icon: NavIcon }[] = [
   { href: "/driver", label: "My deliveries", icon: Truck },
+  { href: "/driver/tasks", label: "Tasks", icon: ListTodo },
 ];
 
 export function DriverShell({ children }: { children: React.ReactNode }) {

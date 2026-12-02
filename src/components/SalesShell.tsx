@@ -13,6 +13,7 @@ import {
   Folders,
   Image as ImageIcon,
   LayoutDashboard,
+  ListTodo,
   LogOut,
   Menu,
   Package,
@@ -85,6 +86,7 @@ const NAV: { href: string; label: string; icon: NavIcon }[] = [
   { href: "/sales/performance", label: "Performance", icon: TrendingUp },
   { href: "/sales/attendance", label: "Attendance", icon: Clock },
   { href: "/sales/leave", label: "Leave", icon: CalendarDays },
+  { href: "/sales/tasks", label: "Tasks", icon: ListTodo },
   { href: "/sales/account", label: "My account", icon: UserCircle },
   { href: "/sales/settings", label: "Settings", icon: Settings },
 ];

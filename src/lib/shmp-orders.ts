@@ -5,29 +5,38 @@ export type ShmpOrderStore = {
   city?: string;
 };
 
+/**
+ * Carton counts are whole cartons. 110.91 counts as 110.
+ * A value already within 0.0001 of an integer stays on that integer.
+ */
+export function wholeCartons(qty: number | null | undefined) {
+  const n = Number(qty) || 0;
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const nearest = Math.round(n);
+  if (Math.abs(n - nearest) < 0.0001) return nearest;
+  return Math.floor(n);
+}
+
 function isPcsUnit(unit?: string | null) {
   const raw = String(unit || "").trim().toUpperCase();
   return raw === "PCS" || raw === "PC" || raw === "PIECE" || raw === "PIECES";
 }
 
-/** Line qty → cartons when unitReq is PCS (ordered / packed / ready / delivered). */
+/** Line qty → whole cartons when unitReq is PCS. */
 function qtyInCartons(
   qty: number | null | undefined,
   unit?: string | null,
   ratio?: number | null,
 ) {
   const n = Number(qty) || 0;
-  if (!isPcsUnit(unit)) return n;
+  if (!isPcsUnit(unit)) return wholeCartons(n);
   const r = Number(ratio) || 0;
-  if (!(r > 0)) return n;
-  return n / r;
+  if (!(r > 0)) return wholeCartons(n);
+  return wholeCartons(n / r);
 }
 
 function formatCartonQty(qty: number) {
-  const n = Number(qty) || 0;
-  if (!Number.isFinite(n)) return "0";
-  if (Math.abs(n - Math.round(n)) < 0.0001) return String(Math.round(n));
-  return String(Math.round(n * 100) / 100);
+  return String(wholeCartons(qty));
 }
 
 /** Colored pill classes for SHMP order lifecycle status text. */

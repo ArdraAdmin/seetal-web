@@ -98,6 +98,7 @@ export function KpiDashboard({
   mulkyaAlerts = [],
   mulkyaLoading = false,
   afterPerformance,
+  beforeInsights,
   insightExtra,
   inventoryValue,
   storeCount,
@@ -117,6 +118,7 @@ export function KpiDashboard({
   mulkyaAlerts?: ExpiryAlertRow[];
   mulkyaLoading?: boolean;
   afterPerformance?: ReactNode;
+  beforeInsights?: ReactNode;
   insightExtra?: ReactNode;
   /** null means the figure could not be loaded. Omit to use the KPI payload. */
   inventoryValue?: number | null;
@@ -550,6 +552,8 @@ export function KpiDashboard({
         </div>
       </section>
       ) : null}
+
+      {beforeInsights}
 
       {(showMonthlySales ||
         showUserMix ||

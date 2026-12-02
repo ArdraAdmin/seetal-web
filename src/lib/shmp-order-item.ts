@@ -119,7 +119,7 @@ export function orderLineUnitLabel(unit?: string | null) {
   return isPcsUnit(unit) ? "pcs" : "cartons";
 }
 
-/** Format a carton count for display (trim trailing zeros from fractions). */
+/** Format a line quantity for display. Piece counts can stay fractional. */
 export function formatCartonQty(qty: number) {
   const n = Number(qty) || 0;
   if (!Number.isFinite(n)) return "0";
@@ -127,17 +127,29 @@ export function formatCartonQty(qty: number) {
   return String(Math.round(n * 100) / 100);
 }
 
-/** Convert a line qty into cartons when unitReq is PCS. */
+/**
+ * Carton counts are whole cartons. 110.91 counts as 110.
+ * A value already within 0.0001 of an integer stays on that integer.
+ */
+export function wholeCartons(qty: number | null | undefined) {
+  const n = Number(qty) || 0;
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const nearest = Math.round(n);
+  if (Math.abs(n - nearest) < 0.0001) return nearest;
+  return Math.floor(n);
+}
+
+/** Convert a line qty into whole cartons when unitReq is PCS. */
 export function qtyInCartons(
   qty: number | null | undefined,
   unit?: string | null,
   ratio?: number | null,
 ) {
   const n = Number(qty) || 0;
-  if (!isPcsUnit(unit)) return n;
+  if (!isPcsUnit(unit)) return wholeCartons(n);
   const r = Number(ratio) || 0;
-  if (!(r > 0)) return n;
-  return n / r;
+  if (!(r > 0)) return wholeCartons(n);
+  return wholeCartons(n / r);
 }
 
 function productIdFromDetail(product: unknown) {

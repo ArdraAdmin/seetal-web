@@ -24,6 +24,8 @@ describe("supervisor SHMP routes", () => {
     assert.equal(canSupervisorAccessShmpPath("/shmp/hr/worker/w1"), true);
     assert.equal(canSupervisorAccessShmpPath("/shmp/hr/user/s1"), true);
     assert.equal(canSupervisorAccessShmpPath("/shmp/attendance"), true);
+    assert.equal(canSupervisorAccessShmpPath("/shmp/tasks"), true);
+    assert.equal(canSupervisorAccessShmpPath("/shmp/tasks/abc"), true);
     assert.equal(canSupervisorAccessShmpPath("/shmp/biometric"), true);
     assert.equal(canSupervisorAccessShmpPath("/shmp/production"), true);
     assert.equal(canSupervisorAccessShmpPath("/shmp/orders"), true);
@@ -38,6 +40,7 @@ describe("supervisor SHMP routes", () => {
       "/shmp/rm",
     );
     assert.equal(canLabelCheckerAccessShmpPath("/shmp/rm"), true);
+    assert.equal(canLabelCheckerAccessShmpPath("/shmp/tasks"), true);
     assert.equal(canLabelCheckerAccessShmpPath("/shmp/rm/masters"), true);
     assert.equal(canLabelCheckerAccessShmpPath("/shmp/production"), false);
     assert.equal(canLabelCheckerAccessShmpPath("/shmp"), false);

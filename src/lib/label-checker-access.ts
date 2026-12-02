@@ -1,5 +1,5 @@
 /** SHMP routes a label checker may open. */
-export const LABEL_CHECKER_SHMP_PREFIXES = ["/shmp/rm"] as const;
+export const LABEL_CHECKER_SHMP_PREFIXES = ["/shmp/rm", "/shmp/tasks"] as const;
 
 export const LABEL_CHECKER_SHMP_HOME = "/shmp/rm";
 

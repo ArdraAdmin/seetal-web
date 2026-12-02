@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { KpiDashboard } from "@/components/KpiDashboard";
+import { TaskTodo } from "@/components/TaskTodo";
 import { useAuth } from "@/components/AuthProvider";
 import { useDubaiNow } from "@/components/StlFeatureUi";
 import { getMulkyaAlerts } from "@/lib/api";
@@ -68,7 +69,8 @@ export default function AdminDashboardPage() {
   }, [kpiEpoch]);
 
   return (
-    <KpiDashboard
+    <div className="space-y-8">
+      <KpiDashboard
       dubai={dubai}
       loading={kpiLoading}
       onRefresh={() => {
@@ -91,6 +93,8 @@ export default function AdminDashboardPage() {
       }}
       mulkyaAlerts={mulkyaAlerts}
       mulkyaLoading={mulkyaLoading}
-    />
+      beforeInsights={<TaskTodo portal="stl" />}
+      />
+    </div>
   );
 }

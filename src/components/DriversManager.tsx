@@ -23,6 +23,7 @@ import {
   vehiclesForDriverSelect,
 } from "@/lib/driver-vehicles";
 import { photosFormError } from "@/lib/vehicle-records";
+import { AddRecordButton } from "@/components/AddRecordButton";
 import { FilePreviewDialog } from "@/components/FilePreviewDialog";
 import {
   photoDrafts,
@@ -48,9 +49,11 @@ import {
 export function DriversManager({
   vehiclesHref,
   scope,
+  embedded = false,
 }: {
   vehiclesHref: string;
   scope: FleetScope;
+  embedded?: boolean;
 }) {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -340,6 +343,18 @@ export function DriversManager({
     }
   }
 
+  function startCreate() {
+    setEditing(null);
+    setShowForm(true);
+    setName("");
+    setPhone("");
+    setVehicleId("");
+    setLoginEmail("");
+    setLoginPassword("");
+    setPhotos([]);
+    setRemovedPhotoIds([]);
+  }
+
   function startEdit(d: Driver) {
     const linked = vehicleLinkedToDriver(vehicles, d._id);
     setEditing(d);
@@ -376,29 +391,44 @@ export function DriversManager({
   const formOpen =
     canRead && ((showForm && canCreate && !editing) || (editing && canUpdate));
 
+  const addDriverButton =
+    canRead && canCreate ? (
+      <AddRecordButton label="Add driver" onClick={startCreate} />
+    ) : null;
+
   return (
     <div>
-      <PageHeader
-        title="Drivers"
-        subtitle={
-          scope === "shmp"
-            ? "SHMP drivers only. Each driver needs an unassigned SHMP vehicle."
-            : "STL drivers only. Each driver needs an unassigned STL vehicle."
-        }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={vehiclesHref}
-              className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
-            >
-              Vehicles
-            </Link>
-            <SecondaryButton type="button" onClick={() => void load()}>
-              Refresh
-            </SecondaryButton>
-          </div>
-        }
-      />
+      {embedded ? (
+        <div className="mb-4 flex items-center gap-2">
+          <h2 className="text-base font-semibold tracking-tight text-ink">
+            Drivers
+          </h2>
+          {addDriverButton}
+        </div>
+      ) : (
+        <PageHeader
+          title="Drivers"
+          titleAddon={addDriverButton}
+          subtitle={
+            scope === "shmp"
+              ? "SHMP drivers only. Each driver needs an unassigned SHMP vehicle."
+              : "STL drivers only. Each driver needs an unassigned STL vehicle."
+          }
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={vehiclesHref}
+                className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
+              >
+                Vehicles
+              </Link>
+              <SecondaryButton type="button" onClick={() => void load()}>
+                Refresh
+              </SecondaryButton>
+            </div>
+          }
+        />
+      )}
 
       {!canRead ? (
         <ErrorState message="You do not have access to drivers." />
@@ -524,12 +554,6 @@ export function DriversManager({
             </div>
           </form>
         </Card>
-      ) : canRead && canCreate ? (
-        <div className="mb-5">
-          <PrimaryButton type="button" onClick={() => setShowForm(true)}>
-            Add driver
-          </PrimaryButton>
-        </div>
       ) : null}
 
       {!canRead ? null : loading ? (
@@ -541,21 +565,18 @@ export function DriversManager({
           title={drivers.length === 0 ? "No drivers yet" : "No drivers assigned"}
           description={
             drivers.length === 0
-              ? "Use Add driver to create one and link a vehicle."
+              ? "Use the plus button to add a driver and link a vehicle."
               : "This account can only open selected drivers, and none are assigned."
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visibleDrivers.map((d) => {
             const photosLabel = photoSummary(d.photos);
             const linked = vehicleLinkedToDriver(vehicles, d._id);
             return (
-              <Card
-                key={d._id}
-                className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="min-w-0">
+              <Card key={d._id} className="flex h-full flex-col gap-3">
+                <div className="min-w-0 flex-1">
                   <p className="font-semibold text-slate-900">{d.name}</p>
                   <p className="text-sm text-slate-500">
                     {d.phoneNo}
@@ -572,22 +593,24 @@ export function DriversManager({
                       : "No driver login"}
                   </p>
                 </div>
-                <div className="flex gap-2">
-                  {canUpdate ? (
-                    <SecondaryButton type="button" onClick={() => startEdit(d)}>
-                      Edit
-                    </SecondaryButton>
-                  ) : null}
-                  {canDelete ? (
-                    <SecondaryButton
-                      type="button"
-                      className="border-red-200 text-red-700"
-                      onClick={() => void onDelete(d._id)}
-                    >
-                      Delete
-                    </SecondaryButton>
-                  ) : null}
-                </div>
+                {canUpdate || canDelete ? (
+                  <div className="flex flex-wrap gap-2">
+                    {canUpdate ? (
+                      <SecondaryButton type="button" onClick={() => startEdit(d)}>
+                        Edit
+                      </SecondaryButton>
+                    ) : null}
+                    {canDelete ? (
+                      <SecondaryButton
+                        type="button"
+                        className="border-red-200 text-red-700"
+                        onClick={() => void onDelete(d._id)}
+                      >
+                        Delete
+                      </SecondaryButton>
+                    ) : null}
+                  </div>
+                ) : null}
               </Card>
             );
           })}

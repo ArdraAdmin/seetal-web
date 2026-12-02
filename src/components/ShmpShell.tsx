@@ -17,6 +17,7 @@ import {
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
+  ListTodo,
   LogOut,
   Menu,
   Package,
@@ -85,6 +86,7 @@ const HR_CHILDREN: NavItem[] = [
 
 const NAV: NavEntry[] = [
   { kind: "link", item: { href: "/shmp", label: "Dashboard", icon: LayoutDashboard, moduleId: "dashboard" } },
+  { kind: "link", item: { href: "/shmp/tasks", label: "Tasks", icon: ListTodo, moduleId: "tasks" } },
   {
     kind: "link",
     item: {

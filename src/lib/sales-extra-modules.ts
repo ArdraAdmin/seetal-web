@@ -5,8 +5,13 @@ import {
   type PortalModule,
 } from "./custom-users";
 
-/** Keep ids in sync with STLAPI lib/salesExtraModules.js */
-export const SALES_EXTRA_MODULES: PortalModule[] = SELLING_MODULES;
+/**
+ * Keep ids in sync with STLAPI lib/salesExtraModules.js.
+ * Tasks is not an extra sales grant: every salesperson already opens My tasks.
+ */
+export const SALES_EXTRA_MODULES: PortalModule[] = SELLING_MODULES.filter(
+  (item) => item.id !== "tasks",
+);
 
 const MODULE_IDS = new Set(SALES_EXTRA_MODULES.map((item) => item.id));
 

@@ -14,7 +14,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { DeliverOrderDialog } from "@/components/DeliverOrderDialog";
 import { TextField } from "@/components/ui";
 import { salesMoney } from "@/lib/sales";
-import { shmpOrders } from "@/lib/shmp-api";
+import { downloadShmpOrderInvoice, shmpOrders } from "@/lib/shmp-api";
 import { ensureOrderDispatch } from "@/lib/shmp-order-board";
 import {
   peekOrdersBoardMemory,
@@ -22,7 +22,7 @@ import {
   saveOrdersBoard,
   type OrdersBoardRow,
 } from "@/lib/shmp-orders-cache";
-import { canSeeShmpOrderValue } from "@/lib/shmp-permissions";
+import { canDownloadShmpInvoice, canSeeShmpOrderValue } from "@/lib/shmp-permissions";
 import {
   cartonProgressLabel,
   orderMatchesQuery,
@@ -32,6 +32,7 @@ import {
   orderStoreName,
   ordersIncludeBoardDispatch,
   sortOrdersPendingFirst,
+  wholeCartons,
   type OrderSection,
 } from "@/lib/shmp-orders";
 
@@ -78,6 +79,7 @@ function ShmpOrdersPage() {
   const searchParams = useSearchParams();
   const { user } = useAuth();
   const showOrderValue = canSeeShmpOrderValue(user);
+  const canDownloadInvoice = canDownloadShmpInvoice(user);
   const [orders, setOrders] = useState<OrdersBoardRow[]>(
     () => peekOrdersBoardMemory() ?? [],
   );
@@ -90,6 +92,7 @@ function ShmpOrdersPage() {
   const [loading, setLoading] = useState(() => peekOrdersBoardMemory() === null);
   const [refreshing, setRefreshing] = useState(false);
   const [deliverOrder, setDeliverOrder] = useState<OrdersBoardRow | null>(null);
+  const [invoiceId, setInvoiceId] = useState<string | null>(null);
   const requestId = useRef(0);
 
   async function refresh(background = false) {
@@ -161,12 +164,32 @@ function ShmpOrdersPage() {
 
   const readyCartons = useMemo(
     () =>
-      orders.reduce((sum, order) => {
-        if (orderSection(order) !== "ready") return sum;
-        return sum + (Number(order.dispatch?.ready) || 0);
-      }, 0),
+      wholeCartons(
+        orders.reduce((sum, order) => {
+          if (orderSection(order) !== "ready") return sum;
+          return sum + (Number(order.dispatch?.ready) || 0);
+        }, 0),
+      ),
     [orders],
   );
+
+  async function downloadInvoice(order: OrdersBoardRow) {
+    const id = String(order._id || "");
+    if (!id || invoiceId) return;
+    setInvoiceId(id);
+    setError(null);
+    try {
+      const name = String(order.tempOrderInvoiceNo || id).replace(
+        /[\\/:*?"<>|]+/g,
+        "-",
+      );
+      await downloadShmpOrderInvoice(id, `${name}.xlsx`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not download invoice");
+    } finally {
+      setInvoiceId(null);
+    }
+  }
 
   const active = SECTIONS.find((item) => item.id === section) || SECTIONS[0];
 
@@ -282,18 +305,30 @@ function ShmpOrdersPage() {
                       {cartonProgressLabel(order.dispatch)}
                     </p>
                   </Link>
-                  {section === "ready" ? (
-                    <div className="mt-3 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNotice(null);
-                          setDeliverOrder(order);
-                        }}
-                        className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold"
-                      >
-                        Deliver
-                      </button>
+                  {canDownloadInvoice || section === "ready" ? (
+                    <div className="mt-3 flex justify-end gap-2">
+                      {canDownloadInvoice ? (
+                        <button
+                          type="button"
+                          disabled={invoiceId === id}
+                          onClick={() => void downloadInvoice(order)}
+                          className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                        >
+                          {invoiceId === id ? "Downloading…" : "Invoice"}
+                        </button>
+                      ) : null}
+                      {section === "ready" ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setNotice(null);
+                            setDeliverOrder(order);
+                          }}
+                          className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold"
+                        >
+                          Deliver
+                        </button>
+                      ) : null}
                     </div>
                   ) : null}
                 </li>

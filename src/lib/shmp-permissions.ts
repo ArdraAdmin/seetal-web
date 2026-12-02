@@ -55,7 +55,12 @@ export type ShmpGrantMap = {
     cards: Record<string, boolean>;
     users: IdScope;
   };
-  orders?: { fields: Record<string, boolean>; edit: boolean };
+  orders?: {
+    fields: Record<string, boolean>;
+    edit: boolean;
+    /** Download the order invoice as Excel. */
+    downloadInvoice?: boolean;
+  };
   "drivers-vehicles"?: FleetGrant;
   "my-company"?: CompanyDocumentGrant;
   rm?: RmGrant;
@@ -401,6 +406,7 @@ export function shmpActionOn(
         edit?: boolean;
         block?: boolean;
         uploadImages?: boolean;
+        downloadInvoice?: boolean;
         logs?: boolean;
         editExisting?: boolean;
         updateShift?: boolean;
@@ -421,6 +427,9 @@ export function shmpActionOn(
   if (moduleId === "payroll" && action === "edit") return grant.edit === true;
   if (moduleId === "payroll" && action === "read") return true;
   if (moduleId === "orders" && action === "edit") return grant.edit === true;
+  if (moduleId === "orders" && action === "downloadInvoice") {
+    return grant.downloadInvoice === true;
+  }
   if (moduleId === "orders" && action === "read") return true;
   if (moduleId === "stores" && action === "block") return grant.block === true;
   if (moduleId === "catalog" && action === "uploadImages") return grant.uploadImages === true;
@@ -541,7 +550,7 @@ export function grantWhenEnabled(moduleId: string): ShmpGrantMap[keyof ShmpGrant
     return { actions: crud(true, false), items: allScope(), uploadImages: false };
   }
   if (moduleId === "orders") {
-    return { fields: allFields("orders", false), edit: false };
+    return { fields: allFields("orders", false), edit: false, downloadInvoice: false };
   }
   if (moduleId === "drivers-vehicles") return newFleetGrant();
   if (moduleId === "my-company") return freshCompanyDocumentGrant();
@@ -590,7 +599,7 @@ function legacyGrant(moduleId: string, access: ShmpAccessLike) {
   if (moduleId === "categories") return { actions: full, categories: allScope() };
   if (moduleId === "catalog") return { actions: full, items: allScope(), uploadImages: true };
   if (moduleId === "orders") {
-    return { fields: allFields("orders", true), edit: true };
+    return { fields: allFields("orders", true), edit: true, downloadInvoice: true };
   }
   if (moduleId === "drivers-vehicles") return fullFleetGrant();
   if (moduleId === "my-company") return fullCompanyDocumentGrant();
@@ -886,10 +895,15 @@ export function sanitizeShmpPermissions(
     };
   }
   if (source.orders) {
-    const row = source.orders as { fields?: unknown; edit?: unknown };
+    const row = source.orders as {
+      fields?: unknown;
+      edit?: unknown;
+      downloadInvoice?: unknown;
+    };
     shmp.orders = {
       fields: cleanFields("orders", row.fields),
       edit: row.edit === true,
+      downloadInvoice: row.downloadInvoice === true,
     };
   }
   if (source["drivers-vehicles"]) {
@@ -1087,6 +1101,18 @@ export function canEditShmpOrder(user: {
 } | null | undefined) {
   if (user?.customAccess) {
     return shmpActionOn(user.customAccess, "orders", "edit");
+  }
+  if (String(user?.role || "") === "Admin") return true;
+  return false;
+}
+
+/** Full admins can download. Custom users need Download invoice. */
+export function canDownloadShmpInvoice(user: {
+  role?: string | null;
+  customAccess?: ShmpAccessLike | null;
+} | null | undefined) {
+  if (user?.customAccess) {
+    return shmpActionOn(user.customAccess, "orders", "downloadInvoice");
   }
   if (String(user?.role || "") === "Admin") return true;
   return false;

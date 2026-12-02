@@ -21,6 +21,7 @@ import {
 } from "@/lib/shmp-delivered-sales";
 import { useAuth } from "@/components/AuthProvider";
 import { KpiDashboard } from "@/components/KpiDashboard";
+import { TaskTodo } from "@/components/TaskTodo";
 import { SecondaryButton } from "@/components/ui";
 import { portalFieldVisible } from "@/lib/custom-users";
 import { shmpCatalogueParams } from "@/app/shmp/inventory/catalogue-load";
@@ -30,6 +31,7 @@ import {
   shmpInventoryCategoryRows,
   shmpStockSnapshot,
 } from "@/lib/shmp-dashboard";
+import { wholeCartons } from "@/lib/shmp-orders";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import { countPendingForCompany } from "@/lib/approval-count";
 import {
@@ -296,7 +298,7 @@ export default function ShmpDashboardPage() {
             {show("ready-cartons") ? (
               <Metric
                 label="Cartons ready for delivery"
-                value={String(Number(data?.totalReadyQty) || 0)}
+                value={String(wholeCartons(Number(data?.totalReadyQty) || 0))}
                 href="/shmp/orders?section=ready"
               />
             ) : null}
@@ -425,6 +427,7 @@ export default function ShmpDashboardPage() {
         storeCount={storeCount}
         skuCount={stock ? stock.skus : null}
         afterPerformance={today}
+        beforeInsights={<TaskTodo portal="shmp" />}
         insightExtra={category}
       />
     </div>

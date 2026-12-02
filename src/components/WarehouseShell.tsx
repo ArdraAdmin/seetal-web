@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import {
   ClipboardList,
+  ListTodo,
   LogOut,
   Menu,
   PanelLeftClose,
@@ -26,6 +27,7 @@ const NAV: { href: string; label: string; icon: NavIcon }[] = [
     icon: ClipboardList,
   },
   { href: "/warehouse/grv", label: "Goods return vouchers", icon: RotateCcw },
+  { href: "/warehouse/tasks", label: "Tasks", icon: ListTodo },
 ];
 
 const COLLAPSE_KEY = "stl_warehouse_sidebar_collapsed";

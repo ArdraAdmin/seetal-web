@@ -643,6 +643,13 @@ function ModuleDetail({
           label="Edit order"
           onClick={() => onChange({ ...grant, edit: !grant.edit })}
         />
+        <ToggleRow
+          on={grant.downloadInvoice === true}
+          label="Download invoice"
+          onClick={() =>
+            onChange({ ...grant, downloadInvoice: grant.downloadInvoice !== true })
+          }
+        />
       </div>
     );
   }

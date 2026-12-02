@@ -13,8 +13,8 @@ import type { Driver, FleetScope, Vehicle, VehicleExtras } from "@/lib/types";
 import { useAuth } from "@/components/AuthProvider";
 import { fleetActionOn, fleetRecordOn, type FleetPortal } from "@/lib/custom-users";
 import { useToast } from "@/components/Toast";
-import { fmtDateOnly } from "@/components/StlFeatureUi";
 import { salesMoney } from "@/lib/sales";
+import { formatDisplayDate } from "@/lib/warehouse";
 import { vehicleFormError } from "@/lib/vehicle-records";
 import {
   photoDrafts,
@@ -31,6 +31,7 @@ import {
   type DocumentRow,
   type VehicleFormState,
 } from "@/components/VehicleFormFields";
+import { AddRecordButton } from "@/components/AddRecordButton";
 import {
   Card,
   EmptyState,
@@ -52,7 +53,8 @@ function extraLine(extras?: VehicleExtras) {
   if (extras.purchaseFrom) bits.push(`from ${extras.purchaseFrom}`);
   if (extras.price != null) bits.push(salesMoney(Number(extras.price)));
   if (extras.mulkyaExpiry) {
-    bits.push(`Mulkya ${fmtDateOnly(extras.mulkyaExpiry)}`);
+    const expiry = formatDisplayDate(extras.mulkyaExpiry);
+    if (expiry) bits.push(`Mulkya ${expiry}`);
   }
   if (extras.insurancePremium != null) {
     bits.push(`Insurance ${salesMoney(Number(extras.insurancePremium))}`);
@@ -70,10 +72,12 @@ export function VehiclesManager({
   driversHref,
   vehicleHref,
   scope,
+  embedded = false,
 }: {
   driversHref: string;
   vehicleHref: (id: string) => string;
   scope: FleetScope;
+  embedded?: boolean;
 }) {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -180,6 +184,13 @@ export function VehiclesManager({
     setShowForm(false);
   }
 
+  function startCreate() {
+    setForm(EMPTY_VEHICLE_FORM);
+    setDocuments([]);
+    setPhotos([]);
+    setShowForm(true);
+  }
+
   async function onDelete(id: string) {
     if (!canDelete) return;
     if (!confirm("Delete this vehicle?")) return;
@@ -195,29 +206,44 @@ export function VehiclesManager({
     }
   }
 
+  const addVehicleButton =
+    canRead && canCreate ? (
+      <AddRecordButton label="Add vehicle" onClick={startCreate} />
+    ) : null;
+
   return (
     <div>
-      <PageHeader
-        title="Vehicles"
-        subtitle={
-          scope === "shmp"
-            ? "SHMP vehicles only. Each vehicle needs a driver from the SHMP driver list."
-            : "STL vehicles only. Each vehicle needs a driver from the STL driver list."
-        }
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Link
-              href={driversHref}
-              className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
-            >
-              Drivers
-            </Link>
-            <SecondaryButton type="button" onClick={() => void load()}>
-              Refresh
-            </SecondaryButton>
-          </div>
-        }
-      />
+      {embedded ? (
+        <div className="mb-4 flex items-center gap-2">
+          <h2 className="text-base font-semibold tracking-tight text-ink">
+            Vehicles
+          </h2>
+          {addVehicleButton}
+        </div>
+      ) : (
+        <PageHeader
+          title="Vehicles"
+          titleAddon={addVehicleButton}
+          subtitle={
+            scope === "shmp"
+              ? "SHMP vehicles only. Each vehicle needs a driver from the SHMP driver list."
+              : "STL vehicles only. Each vehicle needs a driver from the STL driver list."
+          }
+          actions={
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={driversHref}
+                className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
+              >
+                Drivers
+              </Link>
+              <SecondaryButton type="button" onClick={() => void load()}>
+                Refresh
+              </SecondaryButton>
+            </div>
+          }
+        />
+      )}
 
       {!canRead ? (
         <ErrorState message="You do not have access to vehicles." />
@@ -252,12 +278,6 @@ export function VehiclesManager({
             </div>
           </form>
         </Card>
-      ) : canCreate ? (
-        <div className="mb-5">
-          <PrimaryButton type="button" onClick={() => setShowForm(true)}>
-            Add vehicle
-          </PrimaryButton>
-        </div>
       ) : null}
 
       {!canRead ? null : loading ? (
@@ -269,35 +289,32 @@ export function VehiclesManager({
           title={vehicles.length === 0 ? "No vehicles yet" : "No vehicles assigned"}
           description={
             vehicles.length === 0
-              ? "Add the vehicle details above. Mulkya expiry and insurance premium are required."
+              ? "Use the plus button to add a vehicle. Mulkya expiry and insurance premium are required."
               : "This account can only open selected vehicles, and none are assigned."
           }
         />
       ) : (
-        <div className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visibleVehicles.map((v) => {
             const summary = extraLine(extras[v._id]);
             return (
-              <Card
-                key={v._id}
-                className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-              >
+              <Card key={v._id} className="flex h-full flex-col gap-3">
                 <Link href={vehicleHref(v._id)} className="min-w-0 flex-1">
                   <p className="font-semibold text-slate-900">
                     {vehicleLabel(v)}
                   </p>
-                  <p className="mt-0.5 text-sm text-slate-600">
+                  <p className="mt-1 text-sm text-slate-600">
                     {v.driverName ? `Driver: ${v.driverName}` : "No driver selected"}
                   </p>
                   {summary ? (
-                    <p className="mt-0.5 text-sm text-slate-500">{summary}</p>
+                    <p className="mt-1 text-sm text-slate-500">{summary}</p>
                   ) : (
-                    <p className="mt-0.5 text-sm text-slate-400">
+                    <p className="mt-1 text-sm text-slate-400">
                       Open to add purchase details and maintenance
                     </p>
                   )}
                 </Link>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <Link
                     href={vehicleHref(v._id)}
                     className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
@@ -305,14 +322,14 @@ export function VehiclesManager({
                     Open
                   </Link>
                   {canDelete ? (
-                  <SecondaryButton
-                    type="button"
-                    className="border-red-200 text-red-700"
-                    disabled={deletingId === v._id}
-                    onClick={() => void onDelete(v._id)}
-                  >
-                    {deletingId === v._id ? "Deleting…" : "Delete"}
-                  </SecondaryButton>
+                    <SecondaryButton
+                      type="button"
+                      className="border-red-200 text-red-700"
+                      disabled={deletingId === v._id}
+                      onClick={() => void onDelete(v._id)}
+                    >
+                      {deletingId === v._id ? "Deleting…" : "Delete"}
+                    </SecondaryButton>
                   ) : null}
                 </div>
               </Card>

@@ -137,11 +137,35 @@ describe("dispatchFromLines", () => {
       ]),
       {
         ordered: 250,
-        produced: 1.25,
+        produced: 1,
         delivered: 0,
-        ready: 1.25,
+        ready: 1,
         section: "ready",
       },
+    );
+  });
+
+  it("counts a fractional carton as the whole carton below it", () => {
+    assert.deepEqual(
+      dispatchFromLines([
+        { ordered: 110.91, produced: 50.92, delivered: 0, unitReq: "CARTONS" },
+      ]),
+      {
+        ordered: 110,
+        produced: 50,
+        delivered: 0,
+        ready: 50,
+        section: "ready",
+      },
+    );
+    assert.equal(
+      cartonProgressLabel({
+        ordered: 110.916666666666,
+        produced: 50.92,
+        ready: 50.92,
+        delivered: 0,
+      }),
+      "50 cartons packed · 50 cartons ready · 0 cartons delivered of 110",
     );
   });
 });

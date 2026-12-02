@@ -72,6 +72,7 @@ export const SELLING_MODULES: PortalModule[] = [
   { id: "payments", label: "Payments", href: "/admin/payments" },
   { id: "warehouse", label: "Warehouse", href: "/admin/warehouse" },
   { id: "settings", label: "Settings", href: "/admin/settings" },
+  { id: "tasks", label: "Tasks", href: "/admin/tasks" },
 ];
 
 export const SHMP_MODULES: PortalModule[] = [
@@ -103,6 +104,7 @@ export const SHMP_MODULES: PortalModule[] = [
   { id: "reports", label: "Reports", href: "/shmp/reports" },
   { id: "categories", label: "Categories", href: "/shmp/categories" },
   { id: "settings", label: "Settings", href: "/shmp/settings" },
+  { id: "tasks", label: "Tasks", href: "/shmp/tasks" },
 ];
 
 /** STL API module keys granted when a selling-side toggle is on. */
@@ -127,6 +129,7 @@ const SELLING_API_KEYS: Record<string, string[]> = {
   payments: ["payments"],
   warehouse: ["warehouse"],
   settings: ["settings"],
+  tasks: ["tasks"],
 };
 
 const COMPANY_ALIASES: Record<CustomCompanyKey, string[]> = {

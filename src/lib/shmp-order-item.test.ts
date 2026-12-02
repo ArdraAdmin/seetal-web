@@ -9,6 +9,7 @@ import {
   productionStatusClass,
   sortOrderLinesPendingFirst,
   qtyInCartons,
+  wholeCartons,
   remainingCartons,
   unitReqByProductId,
 } from "./shmp-order-item.ts";
@@ -173,6 +174,14 @@ describe("qtyInCartons", () => {
   it("converts PCS using pieces per carton", () => {
     assert.equal(qtyInCartons(2400, "PCS", 24), 100);
     assert.equal(qtyInCartons(50, "CARTONS", 24), 50);
+  });
+
+  it("drops the fraction so a carton count is never a decimal", () => {
+    assert.equal(wholeCartons(110.91), 110);
+    assert.equal(wholeCartons(110.916666666666), 110);
+    assert.equal(qtyInCartons(50.92, "CARTONS", 24), 50);
+    assert.equal(qtyInCartons(30, "PCS", 24), 1);
+    assert.equal(wholeCartons(0), 0);
   });
 });
 

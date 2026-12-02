@@ -59,17 +59,22 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  titleAddon,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  titleAddon?: React.ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-col gap-3 border-b border-line pb-4 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
-          {title}
-        </h1>
+        <div className="flex items-center gap-2">
+          <h1 className="text-lg font-semibold tracking-tight text-ink sm:text-xl">
+            {title}
+          </h1>
+          {titleAddon}
+        </div>
         {subtitle ? (
           <p className="mt-1 text-sm text-slate-500">{subtitle}</p>
         ) : null}
