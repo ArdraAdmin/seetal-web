@@ -630,7 +630,7 @@ function ModuleDetail({
       </div>
     );
   }
-  if (id === "orders" && "edit" in grant && "fields" in grant) {
+  if (id === "orders" && "edit" in grant && "fields" in grant && !("users" in grant)) {
     return (
       <div className="space-y-3">
         <FieldToggles
