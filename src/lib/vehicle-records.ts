@@ -17,6 +17,7 @@ export type VehicleFieldInput = {
   purchaseFrom: unknown;
   mulkyaExpiry: unknown;
   insurancePremium: unknown;
+  note?: unknown;
 };
 
 export type ParsedVehicleFields = {
@@ -26,6 +27,7 @@ export type ParsedVehicleFields = {
   purchaseFrom: string | null;
   mulkyaExpiry: string;
   insurancePremium: number;
+  note: string;
 };
 
 export type UploadDraft = {
@@ -290,6 +292,10 @@ export function parseVehicleFields(
       ? null
       : optionalNumber(input.price, "price", { min: 0 });
   const purchaseFrom = String(input.purchaseFrom ?? "").trim();
+  const note = String(input.note ?? "").trim();
+  if (note.length > 500) {
+    throw new Error("Note must be 500 characters or less");
+  }
   return {
     vehicleNumber,
     purchaseYear,
@@ -301,6 +307,7 @@ export function parseVehicleFields(
       "insurance premium",
       "Enter an insurance premium",
     ),
+    note,
   };
 }
 

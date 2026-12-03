@@ -533,6 +533,7 @@ export type VehicleWriteInput = {
   purchaseFrom: string;
   mulkyaExpiry: string;
   insurancePremium: string;
+  note?: string;
   documents?: Array<{ name: string; file: File }>;
   removeDocumentIds?: string[];
   photos?: File[];
@@ -550,6 +551,7 @@ function vehicleFormData(input: VehicleWriteInput, vehicleId?: string) {
   body.set("purchaseFrom", input.purchaseFrom);
   body.set("mulkyaExpiry", input.mulkyaExpiry);
   body.set("insurancePremium", input.insurancePremium);
+  body.set("note", input.note ?? "");
   for (const id of input.removeDocumentIds ?? []) {
     body.append("removeDocumentId", id);
   }
@@ -602,6 +604,7 @@ function vehicleExtrasForWrite(vehicle: Vehicle, extras?: VehicleExtras) {
       : "",
     insurancePremium:
       source.insurancePremium == null ? "" : String(source.insurancePremium),
+    note: source.note ?? "",
   };
 }
 

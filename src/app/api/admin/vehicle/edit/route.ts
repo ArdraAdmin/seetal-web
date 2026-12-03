@@ -74,6 +74,7 @@ async function saveForm(req: Request) {
       purchaseFrom: formText(form, "purchaseFrom"),
       mulkyaExpiry: formText(form, "mulkyaExpiry"),
       insurancePremium: formText(form, "insurancePremium"),
+      note: formText(form, "note"),
     });
     const uploads = await readDocumentUploads(form);
     const photoUploads = await readPhotoUploads(form);

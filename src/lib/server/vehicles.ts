@@ -42,6 +42,7 @@ type VehicleDoc = {
   purchaseFrom?: string | null;
   mulkyaExpiry?: string | null;
   insurancePremium?: number | null;
+  note?: string | null;
   documents?: StoredDocument[];
   photos?: StoredPhoto[];
 };
@@ -130,6 +131,7 @@ function extrasFromDoc(doc: VehicleDoc | null): VehicleExtras {
       purchaseFrom: null,
       mulkyaExpiry: null,
       insurancePremium: null,
+      note: "",
       documents: [],
       photos: [],
     };
@@ -140,6 +142,7 @@ function extrasFromDoc(doc: VehicleDoc | null): VehicleExtras {
     purchaseFrom: doc.purchaseFrom ?? null,
     mulkyaExpiry: doc.mulkyaExpiry ?? null,
     insurancePremium: doc.insurancePremium ?? null,
+    note: doc.note ?? "",
     documents: documentsFrom(doc.documents),
     photos: photosFrom(doc.photos),
   };
@@ -180,6 +183,7 @@ export function parseVehicleExtras(body: Record<string, unknown>): VehicleExtras
     purchaseFrom: body.purchaseFrom,
     mulkyaExpiry: body.mulkyaExpiry,
     insurancePremium: body.insurancePremium,
+    note: body.note,
   });
   return {
     purchaseYear: parsed.purchaseYear,
@@ -187,6 +191,7 @@ export function parseVehicleExtras(body: Record<string, unknown>): VehicleExtras
     purchaseFrom: parsed.purchaseFrom,
     mulkyaExpiry: parsed.mulkyaExpiry,
     insurancePremium: parsed.insurancePremium,
+    note: parsed.note,
   };
 }
 
@@ -221,6 +226,7 @@ export async function updateVehicleExtras(
         purchaseFrom: extras.purchaseFrom ?? null,
         mulkyaExpiry: extras.mulkyaExpiry ?? null,
         insurancePremium: extras.insurancePremium ?? null,
+        note: extras.note ?? "",
       },
     },
   );
@@ -310,6 +316,7 @@ export async function createVehicleRecord(input: {
     purchaseFrom: input.extras.purchaseFrom ?? null,
     mulkyaExpiry: input.extras.mulkyaExpiry ?? null,
     insurancePremium: input.extras.insurancePremium ?? null,
+    note: input.extras.note ?? "",
     documents: storedDocuments(input.documents),
     photos: storedPhotos(photos),
   });
@@ -478,6 +485,7 @@ export async function getVehicleExtrasMap(
           purchaseFrom: 1,
           mulkyaExpiry: 1,
           insurancePremium: 1,
+          note: 1,
           documents: 1,
           photos: 1,
         },

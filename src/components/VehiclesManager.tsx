@@ -59,6 +59,8 @@ function extraLine(extras?: VehicleExtras) {
   if (extras.insurancePremium != null) {
     bits.push(`Insurance ${salesMoney(Number(extras.insurancePremium))}`);
   }
+  const note = String(extras.note || "").trim();
+  if (note) bits.push(note.length > 80 ? `${note.slice(0, 77)}…` : note);
   const documents = extras.documents?.length ?? 0;
   if (documents === 1) bits.push("1 document");
   else if (documents > 1) bits.push(`${documents} documents`);
@@ -146,6 +148,7 @@ export function VehiclesManager({
       purchaseFrom: form.purchaseFrom,
       mulkyaExpiry: form.mulkyaExpiry,
       insurancePremium: form.insurancePremium,
+      note: form.note,
       documents: documentDrafts(documents),
       photos: photoDrafts(photos),
     });
@@ -164,6 +167,7 @@ export function VehiclesManager({
         purchaseFrom: form.purchaseFrom,
         mulkyaExpiry: form.mulkyaExpiry,
         insurancePremium: form.insurancePremium,
+        note: form.note,
         documents: documentUploads(documents),
         photos: selectedPhotoFiles(photos),
       });

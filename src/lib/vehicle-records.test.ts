@@ -48,6 +48,14 @@ describe("vehicle form", () => {
       vehicleFormError({ ...validVehicle, insurancePremium: "0" }, NOW),
       null,
     );
+    assert.equal(
+      vehicleFormError({ ...validVehicle, note: "Needs new tyres" }, NOW),
+      null,
+    );
+    assert.equal(
+      vehicleFormError({ ...validVehicle, note: "x".repeat(501) }, NOW),
+      "Note must be 500 characters or less",
+    );
   });
 
   it("keeps purchase details optional and rejects invalid numbers", () => {

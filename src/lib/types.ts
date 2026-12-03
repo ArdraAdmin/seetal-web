@@ -81,6 +81,7 @@ export interface VehicleExtras {
   purchaseFrom?: string | null;
   mulkyaExpiry?: string | null;
   insurancePremium?: number | null;
+  note?: string | null;
   documents?: VehicleDocument[];
   photos?: FleetPhoto[];
 }

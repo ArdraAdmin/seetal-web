@@ -57,6 +57,7 @@ const EMPTY_FORM: FormState = {
   purchaseFrom: "",
   mulkyaExpiry: "",
   insurancePremium: "",
+  note: "",
 };
 
 function asForm(vehicle: Vehicle, extras: VehicleExtras): FormState {
@@ -72,6 +73,7 @@ function asForm(vehicle: Vehicle, extras: VehicleExtras): FormState {
       : "",
     insurancePremium:
       extras.insurancePremium == null ? "" : String(extras.insurancePremium),
+    note: extras.note ?? "",
   };
 }
 
@@ -221,6 +223,7 @@ export function VehicleDetailView({
       purchaseFrom: form.purchaseFrom,
       mulkyaExpiry: form.mulkyaExpiry,
       insurancePremium: form.insurancePremium,
+      note: form.note,
       documents: documentDrafts(newDocuments),
       savedDocumentCount: visibleDocuments.length,
       photos: photoDrafts(newPhotos),
@@ -241,6 +244,7 @@ export function VehicleDetailView({
         purchaseFrom: form.purchaseFrom,
         mulkyaExpiry: form.mulkyaExpiry,
         insurancePremium: form.insurancePremium,
+        note: form.note,
         documents: documentUploads(newDocuments),
         removeDocumentIds: removedIds,
         photos: selectedPhotoFiles(newPhotos),

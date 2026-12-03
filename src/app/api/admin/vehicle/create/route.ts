@@ -39,6 +39,7 @@ export async function POST(req: Request) {
       purchaseFrom: formText(form, "purchaseFrom"),
       mulkyaExpiry: formText(form, "mulkyaExpiry"),
       insurancePremium: formText(form, "insurancePremium"),
+      note: formText(form, "note"),
     });
     const vehicleNumber = await assertVehicleNumberAvailable(
       formText(form, "vehicleNumber"),

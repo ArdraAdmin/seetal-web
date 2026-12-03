@@ -12,6 +12,7 @@ export type VehicleFormState = {
   purchaseFrom: string;
   mulkyaExpiry: string;
   insurancePremium: string;
+  note: string;
 };
 
 export const EMPTY_VEHICLE_FORM: VehicleFormState = {
@@ -22,6 +23,7 @@ export const EMPTY_VEHICLE_FORM: VehicleFormState = {
   purchaseFrom: "",
   mulkyaExpiry: "",
   insurancePremium: "",
+  note: "",
 };
 
 export type DocumentRow = {
@@ -184,6 +186,18 @@ export function VehicleProfileFields({
         disabled={disabled}
         placeholder="0.00"
       />
+      <label className="block space-y-1.5 sm:col-span-2">
+        <FieldLabel label="Note" optional />
+        <textarea
+          value={form.note}
+          maxLength={500}
+          rows={3}
+          disabled={disabled}
+          placeholder="Service, condition, or anything else about this vehicle"
+          onChange={(event) => set("note", event.target.value)}
+          className="w-full rounded-lg border border-line bg-white px-3 py-2 text-base text-ink outline-none placeholder:text-slate-400 focus:border-brand focus:ring-1 focus:ring-brand sm:text-sm"
+        />
+      </label>
     </>
   );
 }
