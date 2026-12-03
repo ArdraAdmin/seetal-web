@@ -84,6 +84,8 @@ describe("custom user access", () => {
     assert.equal(withInventory.ok, true);
     if (!withInventory.ok) return;
     assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/categories"), true);
+    assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/my-products"), true);
+    assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/my-products/abc"), true);
     assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/catalog"), false);
     assert.equal(canCustomUserAccessPath(access.access, "/shmp/hr"), false);
     const withDashboard = sanitizeCustomAccess({

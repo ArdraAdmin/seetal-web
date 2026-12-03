@@ -10,7 +10,7 @@ import {
   type ReactNode,
   type SetStateAction,
 } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   getCompanies,
   type CompanyRecord,
@@ -28,11 +28,14 @@ import { salesMoney } from "@/lib/sales";
 import {
   baseItemCodeOf,
   shmpDeleteInventory,
+  shmpDeleteMyProduct,
   shmpCategories,
   shmpInventoryProduct,
+  shmpMyProduct,
   shmpPackagingMaps,
   shmpStores,
   shmpUpdateInventory,
+  shmpUpdateMyProduct,
   type PackagingProductMap,
   type ShmpInventoryProduct,
   type ShmpStore,
@@ -93,8 +96,11 @@ export default function ShmpInventoryItemPage() {
 
 function InventoryItemDetail() {
   const params = useParams<{ id: string }>();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
+  const mine = pathname.startsWith("/shmp/my-products");
+  const listPath = mine ? "/shmp/my-products" : "/shmp/inventory";
   const { toast } = useToast();
   const { user } = useAuth();
   const showPrice = portalFieldVisible(user?.customAccess, "shmp", "inventory", "selling-price");
@@ -121,7 +127,7 @@ function InventoryItemDetail() {
     setError(null);
     try {
       const [data, maps] = await Promise.all([
-        shmpInventoryProduct(id),
+        (mine ? shmpMyProduct : shmpInventoryProduct)(id),
         shmpPackagingMaps(id),
       ]);
       setProduct(data);
@@ -132,7 +138,7 @@ function InventoryItemDetail() {
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, mine]);
 
   useEffect(() => {
     void load();
@@ -181,7 +187,10 @@ function InventoryItemDetail() {
     }
     setSaving(true);
     try {
-      const updated = await shmpUpdateInventory(id, payload.data);
+      const updated = await (mine ? shmpUpdateMyProduct : shmpUpdateInventory)(
+        id,
+        payload.data,
+      );
       setProduct(updated);
       setEditing(false);
       toast("Product updated", "success");
@@ -200,9 +209,9 @@ function InventoryItemDetail() {
     }
     setDeleting(true);
     try {
-      await shmpDeleteInventory(product._id);
+      await (mine ? shmpDeleteMyProduct : shmpDeleteInventory)(product._id);
       toast("Product deleted", "success");
-      router.push("/shmp/inventory");
+      router.push(listPath);
     } catch (err) {
       toast(err instanceof Error ? err.message : "Delete failed", "error");
       setDeleting(false);
@@ -216,7 +225,7 @@ function InventoryItemDetail() {
   return (
     <div>
       <PageHeader
-        title={product?.itemName || "Inventory item"}
+        title={product?.itemName || (mine ? "My product" : "Inventory item")}
         subtitle={
           product
             ? `Code ${product.itemRef || "—"} · full product details`
@@ -225,10 +234,10 @@ function InventoryItemDetail() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/shmp/inventory"
+              href={listPath}
               className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
             >
-              Back to inventory
+              {mine ? "Back to My Products" : "Back to inventory"}
             </Link>
             {product && !editing ? (
               <>

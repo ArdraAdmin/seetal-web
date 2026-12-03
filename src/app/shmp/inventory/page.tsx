@@ -27,8 +27,11 @@ import {
   rememberOwnShmpInventoryId,
   shmpCategories,
   shmpCreateInventory,
+  shmpCreateMyProduct,
   shmpDeleteInventory,
+  shmpDeleteMyProduct,
   shmpInventory,
+  shmpMyProducts,
   shmpStores,
   type ShmpInventoryProduct,
   type ShmpStore,
@@ -60,6 +63,16 @@ import {
 } from "./product-form";
 
 export default function ShmpInventoryPage() {
+  return <ShmpCatalogueScreen catalogue="inventory" />;
+}
+
+export function ShmpCatalogueScreen({
+  catalogue,
+}: {
+  catalogue: "inventory" | "my-products";
+}) {
+  const mine = catalogue === "my-products";
+  const basePath = mine ? "/shmp/my-products" : "/shmp/inventory";
   const { toast } = useToast();
   const { user } = useAuth();
   const showPrice = portalFieldVisible(user?.customAccess, "shmp", "inventory", "selling-price");
@@ -104,8 +117,11 @@ export default function ShmpInventoryPage() {
 
   const shmpCompanyId = resolveSalesCompanyByKey("shmp", companies)?.id || "";
   const visibleProducts = useMemo(
-    () => products.filter((product) => isFreshShmpInventory(product)),
-    [products],
+    () =>
+      mine
+        ? products
+        : products.filter((product) => isFreshShmpInventory(product)),
+    [mine, products],
   );
 
   const load = useCallback(async (search = query) => {
@@ -117,7 +133,7 @@ export default function ShmpInventoryPage() {
     setLoading(true);
     setError(null);
     try {
-      const list = await shmpInventory(
+      const list = await (mine ? shmpMyProducts : shmpInventory)(
         shmpCatalogueParams(search, shmpCompanyId),
         controller.signal,
       );
@@ -153,7 +169,7 @@ export default function ShmpInventoryPage() {
         setLoading(false);
       }
     }
-  }, [query, shmpCompanyId]);
+  }, [mine, query, shmpCompanyId]);
 
   useEffect(() => {
     void loadMeta();
@@ -186,8 +202,10 @@ export default function ShmpInventoryPage() {
     }
     setCreating(true);
     try {
-      const created = await shmpCreateInventory(payload.data);
-      if (created?._id) rememberOwnShmpInventoryId(created._id);
+      const created = await (mine ? shmpCreateMyProduct : shmpCreateInventory)(
+        payload.data,
+      );
+      if (!mine && created?._id) rememberOwnShmpInventoryId(created._id);
       if (pendingImages.length > 0 && created?._id) {
         try {
           let savedPath: string | string[] | undefined;
@@ -250,7 +268,7 @@ export default function ShmpInventoryPage() {
     }
     setDeletingId(product._id);
     try {
-      await shmpDeleteInventory(product._id);
+      await (mine ? shmpDeleteMyProduct : shmpDeleteInventory)(product._id);
       toast("Product deleted", "success");
       await load();
     } catch (err) {
@@ -263,8 +281,12 @@ export default function ShmpInventoryPage() {
   return (
     <div>
       <PageHeader
-        title="Inventory"
-        subtitle="Blank SHMP catalogue. Add production products, then choose which stores they are visible in."
+        title={mine ? "My Products" : "Inventory"}
+        subtitle={
+          mine
+            ? "A separate catalogue from Inventory. Salesmen see every product here when they place an SHMP order."
+            : "Blank SHMP catalogue. Add production products, then choose which stores they are visible in."
+        }
         actions={
           <div className="flex flex-wrap gap-2">
             <SecondaryButton
@@ -372,7 +394,11 @@ export default function ShmpInventoryPage() {
       ) : visibleProducts.length === 0 ? (
         <EmptyState
           title="No products yet"
-          description="SHMP starts with a blank catalogue. Add a product to begin."
+          description={
+            mine
+              ? "Add a product to start this catalogue. It stays separate from Inventory."
+              : "SHMP starts with a blank catalogue. Add a product to begin."
+          }
         />
       ) : (
         <div className="space-y-3">
@@ -416,21 +442,25 @@ export default function ShmpInventoryPage() {
                       ? `Qty: ${product.inQty?.amountInCartons ?? 0} CTN / ${product.inQty?.amountInUnits ?? 0} units`
                       : ""}
                     {product.isDisplay === false ? " · Hidden" : ""}
-                    {visibleStoreCount
-                      ? ` · Visible in ${visibleStoreCount} store${visibleStoreCount === 1 ? "" : "s"}`
-                      : " · Not visible in any store"}
+                    {mine
+                      ? visibleStoreCount
+                        ? ` · Store price in ${visibleStoreCount} store${visibleStoreCount === 1 ? "" : "s"} · Shown on every SHMP order`
+                        : " · Shown on every SHMP order"
+                      : visibleStoreCount
+                        ? ` · Visible in ${visibleStoreCount} store${visibleStoreCount === 1 ? "" : "s"}`
+                        : " · Not visible in any store"}
                   </p>
                 </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Link
-                    href={`/shmp/inventory/${product._id}`}
+                    href={`${basePath}/${product._id}`}
                     className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
                   >
                     View
                   </Link>
                   <Link
-                    href={`/shmp/inventory/${product._id}?edit=1`}
+                    href={`${basePath}/${product._id}?edit=1`}
                     className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
                   >
                     Edit

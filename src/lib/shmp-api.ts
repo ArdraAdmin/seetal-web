@@ -1167,6 +1167,7 @@ export type ShmpStoreProfile = {
 };
 
 export const SHMP_OWN_SOURCE = "shmp-production";
+export const SHMP_MY_PRODUCTS_SOURCE = "shmp-my-products";
 const SHMP_OWN_IDS_KEY = "shmp_own_inventory_ids";
 
 export type ShmpInventoryProduct = {
@@ -1342,6 +1343,38 @@ export const shmpUpdateInventory = (
 
 export const shmpDeleteInventory = (id: string) =>
   shmpRequest<{ ok: boolean; _id: string }>(`/inventory/${id}`, {
+    method: "DELETE",
+  });
+
+export const shmpMyProducts = (
+  params?: Record<string, string>,
+  signal?: AbortSignal,
+) => {
+  const q = new URLSearchParams(params || {});
+  const qs = q.toString();
+  return shmpRequest<ShmpInventoryProduct[]>(
+    `/my-products${qs ? `?${qs}` : ""}`,
+    signal ? { signal } : {},
+  );
+};
+
+export const shmpMyProduct = (id: string) =>
+  shmpRequest<ShmpInventoryProduct>(`/my-products/${id}`);
+
+export const shmpCreateMyProduct = (body: Record<string, unknown>) =>
+  shmpRequest<ShmpInventoryProduct>("/my-products", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+
+export const shmpUpdateMyProduct = (id: string, body: Record<string, unknown>) =>
+  shmpRequest<ShmpInventoryProduct>(`/my-products/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+
+export const shmpDeleteMyProduct = (id: string) =>
+  shmpRequest<{ ok: boolean; _id: string }>(`/my-products/${id}`, {
     method: "DELETE",
   });
 

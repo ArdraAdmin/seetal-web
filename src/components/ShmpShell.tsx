@@ -22,6 +22,7 @@ import {
   Menu,
   Package,
   PackageCheck,
+  Tags,
   PanelLeftClose,
   PanelLeftOpen,
   Settings,
@@ -108,6 +109,7 @@ const NAV: NavEntry[] = [
   },
   { kind: "link", item: { href: "/shmp/stores", label: "Stores", icon: Store, moduleId: "stores" } },
   { kind: "link", item: { href: "/shmp/inventory", label: "Inventory", icon: Package, moduleId: "inventory" } },
+  { kind: "link", item: { href: "/shmp/my-products", label: "My Products", icon: Tags, moduleId: "inventory" } },
   { kind: "link", item: { href: "/shmp/catalog", label: "Catalog", icon: ImageIcon, moduleId: "catalog" } },
   { kind: "link", item: { href: "/shmp/production", label: "Production", icon: Factory, moduleId: "production" } },
   {
