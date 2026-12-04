@@ -817,6 +817,11 @@ export type HrStaff = {
   biometricUserId?: string;
   /** day is 5:30 AM–5:30 PM. night is 5:30 PM–5:30 AM. */
   shift?: "day" | "night" | "morning" | "";
+  exit?: {
+    reason: "terminated" | "contract_ended" | "resigned";
+    recordedAt?: string | null;
+    settlement?: HrFileRef | null;
+  } | null;
   hrProfile?: HrProfile;
 };
 
@@ -945,6 +950,28 @@ export async function getHrStaffRecord(adminUserId: string, id: string) {
   return request<HrStaff>(
     `/admin/hr/staff/${id}?userId=${encodeURIComponent(adminUserId)}`,
   );
+}
+
+export async function recordHrStaffExit(
+  adminUserId: string,
+  id: string,
+  payload: {
+    reason: "terminated" | "contract_ended" | "resigned";
+    settlement: HrFileRef;
+  },
+) {
+  return request<HrStaff>(`/admin/hr/staff/${encodeURIComponent(id)}/exit`, {
+    method: "POST",
+    body: JSON.stringify({
+      userId: adminUserId,
+      reason: payload.reason,
+      settlement: {
+        key: payload.settlement.key,
+        fileName: payload.settlement.fileName,
+        contentType: payload.settlement.contentType || "",
+      },
+    }),
+  });
 }
 
 export async function deleteHrStaff(adminUserId: string, id: string) {

@@ -510,6 +510,7 @@ function AttendancePage({
         supervisor ? usersVisibleToSupervisor(accessUsers) : accessUsers
       ).filter((row) => isShmpAttendancePortalRole(row.role));
       const hrPeople = addedHrStaffOnly(hr.staff || [])
+        .filter((row) => !row.exit?.reason)
         .map((row) => ({
           id: row.id,
           name: row.hrProfile?.visaName || row.name || "Staff",

@@ -16,7 +16,14 @@ import { portalFieldVisible } from "@/lib/custom-users";
 import { useToast } from "@/components/Toast";
 import { HrStaffDetails } from "@/components/HrStaffDetails";
 import { formatHrDate } from "@/lib/hr-profile";
-import { sortHrStaff, type HrListSort } from "@/lib/hr-list";
+import {
+  hrExitReasonLabel,
+  sortHrStaff,
+  splitActiveHrStaff,
+  type HrListSort,
+} from "@/lib/hr-list";
+import { formatOrderPlacedLabel } from "@/lib/warehouse";
+import { HrStaffExitDialog } from "@/components/HrStaffExitDialog";
 import { isSupervisor } from "@/lib/auth";
 import { VISA_ALERT_DAYS, isExpiringWithinDays } from "@/lib/expiry-window";
 import { addedHrStaffOnly } from "@/lib/hr-scope";
@@ -40,6 +47,11 @@ type HrRow = {
   yearsOfService?: number | null;
   visaExpiry?: string;
   shift: HrShiftId | "";
+  exit: {
+    reason: string;
+    recordedAt?: string | null;
+    settlement?: { fileName: string; url?: string } | null;
+  } | null;
 };
 
 function visaSoon(expiry?: string) {
@@ -66,6 +78,7 @@ export default function ShmpHrPage() {
   const [sort, setSort] = useState<HrListSort>("name");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
+  const [exitOpen, setExitOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!user?.id) return;
@@ -82,6 +95,18 @@ export default function ShmpHrPage() {
         yearsOfService: row.yearsOfService,
         visaExpiry: row.hrProfile?.visaExpiry,
         shift: normalizeHrShift(row.shift),
+        exit: row.exit?.reason
+          ? {
+              reason: row.exit.reason,
+              recordedAt: row.exit.recordedAt,
+              settlement: row.exit.settlement
+                ? {
+                    fileName: row.exit.settlement.fileName,
+                    url: row.exit.settlement.url,
+                  }
+                : null,
+            }
+          : null,
       }));
       setStaff(rows);
     } catch (e) {
@@ -96,12 +121,16 @@ export default function ShmpHrPage() {
   }, [load]);
 
   const term = q.trim().toLowerCase();
-  const rows = useMemo(() => {
-    const matched = term
-      ? staff.filter((s) => `${s.name} ${s.role}`.toLowerCase().includes(term))
-      : staff;
-    return sortHrStaff(matched, sort);
+  const { activeRows, exitedRows } = useMemo(() => {
+    const split = splitActiveHrStaff(staff);
+    const match = (rows: HrRow[]) =>
+      term ? rows.filter((s) => `${s.name} ${s.role}`.toLowerCase().includes(term)) : rows;
+    return {
+      activeRows: sortHrStaff(match(split.active), sort),
+      exitedRows: sortHrStaff(match(split.exited), "name"),
+    };
   }, [staff, term, sort]);
+  const activeStaff = staff.filter((row) => !row.exit?.reason);
 
   async function onShift(row: HrRow, shift: HrShiftId | "") {
     if (!user?.id || !canEditShift) return;
@@ -148,6 +177,15 @@ export default function ShmpHrPage() {
                 Add staff
               </PrimaryButton>
             ) : null}
+            {!supervisor ? (
+              <SecondaryButton
+                type="button"
+                disabled={loading || activeStaff.length === 0}
+                onClick={() => setExitOpen(true)}
+              >
+                Record exit
+              </SecondaryButton>
+            ) : null}
             {!supervisor && show("salary") ? (
               <SecondaryButton type="button" onClick={() => router.push("/shmp/hr/payroll")}>
                 Payroll
@@ -185,16 +223,16 @@ export default function ShmpHrPage() {
         <LoadingState />
       ) : error ? (
         <ErrorState message={error} onRetry={() => void load()} />
-      ) : rows.length === 0 ? (
+      ) : staff.length === 0 ? (
         <EmptyState
-          title={staff.length === 0 ? "No staff yet" : "No matching staff"}
-          description={
-            staff.length === 0
-              ? "Add a staff member to show their joined date, years of service, and visa expiry."
-              : undefined
-          }
+          title="No staff yet"
+          description="Add a staff member to show their joined date, years of service, and visa expiry."
         />
       ) : (
+        <div className="space-y-8">
+        {activeRows.length === 0 ? (
+          <EmptyState title={term ? "No matching staff" : "No active staff"} />
+        ) : (
         <div className="overflow-x-auto rounded-xl border border-line bg-white">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-line bg-[#f7f5f0] text-xs text-slate-500 uppercase">
@@ -210,7 +248,7 @@ export default function ShmpHrPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rows.map((s, index) => (
+              {activeRows.map((s, index) => (
                 <tr key={`${s.kind}-${s.id}`}>
                   <td className="px-4 py-2 tabular-nums text-slate-500">{index + 1}</td>
                   <td className="px-4 py-2">
@@ -281,10 +319,78 @@ export default function ShmpHrPage() {
             </tbody>
           </table>
         </div>
+        )}
+        {staff.some((row) => row.exit?.reason) ? (
+          <section>
+            <h2 className="mb-3 text-sm font-semibold text-ink">Exited staff</h2>
+            {exitedRows.length === 0 ? (
+              <EmptyState title="No matching exited staff" />
+            ) : (
+              <div className="overflow-x-auto rounded-xl border border-line bg-white">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-line bg-[#f7f5f0] text-xs text-slate-500 uppercase">
+                    <tr>
+                      <th className="px-4 py-2">No.</th>
+                      <th className="px-4 py-2">Name</th>
+                      <th className="px-4 py-2">Reason</th>
+                      <th className="px-4 py-2">Recorded</th>
+                      <th className="px-4 py-2">Settlement</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {exitedRows.map((s, index) => (
+                      <tr key={`exit-${s.id}`}>
+                        <td className="px-4 py-2 tabular-nums text-slate-500">{index + 1}</td>
+                        <td className="px-4 py-2">
+                          {supervisor ? (
+                            <span className="font-medium text-ink">{s.name}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="text-left font-medium text-brand-dark underline"
+                              onClick={() => setViewingId(s.id)}
+                            >
+                              {s.name}
+                            </button>
+                          )}
+                        </td>
+                        <td className="px-4 py-2">{hrExitReasonLabel(s.exit?.reason)}</td>
+                        <td className="px-4 py-2">
+                          {formatOrderPlacedLabel(s.exit?.recordedAt) || "—"}
+                        </td>
+                        <td className="px-4 py-2">
+                          {s.exit?.settlement?.url ? (
+                            <a
+                              href={s.exit.settlement.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="font-medium text-brand-dark underline"
+                            >
+                              {s.exit.settlement.fileName}
+                            </a>
+                          ) : (
+                            s.exit?.settlement?.fileName || "—"
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        ) : null}
+        </div>
       )}
       {viewingId ? (
         <HrStaffDetails staffId={viewingId} scope="shmp" onClose={() => setViewingId(null)} />
       ) : null}
+      <HrStaffExitDialog
+        open={exitOpen}
+        staff={activeStaff.map((row) => ({ id: row.id, name: row.name }))}
+        onClose={() => setExitOpen(false)}
+        onSaved={() => void load()}
+      />
     </div>
   );
 }

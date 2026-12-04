@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sortHrStaff } from "./hr-list.ts";
+import { hrExitReasonLabel, sortHrStaff, splitActiveHrStaff } from "./hr-list.ts";
 import { loanBalance, voucherDocumentHtml } from "./hr-ledger.ts";
 import { countPendingForCompany } from "./approval-count.ts";
 
@@ -30,6 +30,20 @@ describe("sortHrStaff", () => {
       sortHrStaff(rows, "visa").map((row) => row.name),
       ["Bea", "Zara", "amir"],
     );
+  });
+});
+
+describe("splitActiveHrStaff", () => {
+  it("moves people with an exit reason off the active list", () => {
+    const split = splitActiveHrStaff([
+      { name: "Ada", exit: null },
+      { name: "Bo", exit: { reason: "resigned" } },
+      { name: "Cid" },
+    ]);
+    assert.deepEqual(split.active.map((row) => row.name), ["Ada", "Cid"]);
+    assert.deepEqual(split.exited.map((row) => row.name), ["Bo"]);
+    assert.equal(hrExitReasonLabel("terminated"), "Kicked out");
+    assert.equal(hrExitReasonLabel("contract_ended"), "Contract ended");
   });
 });
 
