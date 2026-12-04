@@ -34,7 +34,9 @@ import {
   ArrowLeftRight,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
+import { SidebarCountBadge } from "./SidebarCountBadge";
 import { useAuth } from "./AuthProvider";
+import { usePendingTaskCount } from "./usePendingTaskCount";
 import { isLabelChecker, isSupervisor } from "@/lib/auth";
 import { canSeeBiometricDevices, shmpNavVisible } from "@/lib/shmp-permissions";
 import { canLabelCheckerAccessShmpPath } from "@/lib/label-checker-access";
@@ -288,6 +290,8 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
     ];
   });
   const navItems = navTargetsForActive(navEntries);
+  const showTasks = navItems.some((item) => item.href === "/shmp/tasks");
+  const pendingTasks = usePendingTaskCount(showTasks, "shmp");
   const canSwitchEnvironment = (user?.environments?.length ?? 0) > 1;
 
   return (
@@ -325,22 +329,40 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
                 const item = entry.item;
                 const active = navItemActive(item, pathname, navItems, "/shmp");
                 const Icon = item.icon;
+                const waiting = item.href === "/shmp/tasks" ? pendingTasks : 0;
                 return (
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      title={item.label}
+                      title={
+                        waiting > 0 ? `${item.label}, ${waiting} pending` : item.label
+                      }
+                      aria-label={
+                        waiting > 0 ? `${item.label}, ${waiting} pending` : undefined
+                      }
                       className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-black transition ${
                         collapsed ? "lg:justify-center lg:px-2" : ""
                       } ${active ? "bg-white shadow-sm" : "hover:bg-white/50"}`}
                     >
-                      <Icon
-                        className="h-4 w-4 shrink-0 text-black"
-                        strokeWidth={1.75}
-                      />
+                      <span className="relative inline-flex shrink-0">
+                        <Icon
+                          className="h-4 w-4 shrink-0 text-black"
+                          strokeWidth={1.75}
+                        />
+                        <SidebarCountBadge
+                          count={waiting}
+                          placement="icon"
+                          collapsed={collapsed}
+                        />
+                      </span>
                       <span className={collapsed ? "lg:hidden" : undefined}>
                         {item.label}
                       </span>
+                      <SidebarCountBadge
+                        count={waiting}
+                        placement="inline"
+                        collapsed={collapsed}
+                      />
                     </Link>
                   </li>
                 );

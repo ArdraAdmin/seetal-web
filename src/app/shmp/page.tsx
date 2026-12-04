@@ -20,6 +20,14 @@ import {
   withShmpDeliveredSales,
 } from "@/lib/shmp-delivered-sales";
 import { useAuth } from "@/components/AuthProvider";
+import { getStoredAuth } from "@/lib/auth";
+import {
+  dashboardCacheIsFresh,
+  dashboardCacheKey,
+  readDashboardCache,
+  writeDashboardCache,
+} from "@/lib/dashboard-cache";
+import { useDashboardCache } from "@/lib/use-dashboard-cache";
 import { KpiDashboard } from "@/components/KpiDashboard";
 import { TaskTodo } from "@/components/TaskTodo";
 import { SecondaryButton } from "@/components/ui";
@@ -71,51 +79,103 @@ type CategorySlice = {
   color: string;
 };
 
+type ShmpDashSnapshot = {
+  data: ShmpDashboardSummary | null;
+  hasOwnInventory: boolean;
+  kpi: AdminKpiDashboard | null;
+  kpiError: string | null;
+  storeCount: number | null;
+  licenseCount: number | null;
+  approvalCount: number | null;
+  mulkyaAlerts: ExpiryAlertRow[];
+  ownProducts: ShmpInventoryProduct[];
+  categoryNames: Record<string, string>;
+  stock: { skus: number; value: number } | null;
+  error: string | null;
+};
+
+function slimOwnProduct(product: ShmpInventoryProduct): ShmpInventoryProduct {
+  const extra = product as ShmpInventoryProduct & {
+    masterCategoryName?: string;
+    categoryName?: string;
+  };
+  return {
+    _id: product._id,
+    itemRef: product.itemRef,
+    itemCode: product.itemCode,
+    itemName: product.itemName,
+    ratio: product.ratio,
+    sellingPrice: product.sellingPrice,
+    shmpCategoryId: product.shmpCategoryId,
+    shmpMasterCategory: product.shmpMasterCategory,
+    shmpSubCategory: product.shmpSubCategory,
+    masterCategoryId: product.masterCategoryId,
+    category: product.category,
+    source: product.source,
+    ownInventory: product.ownInventory,
+    inQty: product.inQty
+      ? {
+          amountInCartons: product.inQty.amountInCartons,
+          amountInUnits: product.inQty.amountInUnits,
+        }
+      : undefined,
+    ...(extra.masterCategoryName
+      ? { masterCategoryName: extra.masterCategoryName }
+      : {}),
+    ...(extra.categoryName ? { categoryName: extra.categoryName } : {}),
+  } as ShmpInventoryProduct;
+}
+
 export default function ShmpDashboardPage() {
   const { user } = useAuth();
   const show = (fieldId: string) =>
     portalFieldVisible(user?.customAccess, "shmp", "dashboard", fieldId);
-  const [data, setData] = useState<ShmpDashboardSummary | null>(null);
-  const [hasOwnInventory, setHasOwnInventory] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [kpi, setKpi] = useState<AdminKpiDashboard | null>(null);
-  const [kpiError, setKpiError] = useState<string | null>(null);
-  const [kpiLoading, setKpiLoading] = useState(true);
-  const [storeCount, setStoreCount] = useState<number | null>(null);
-  const [licenseCount, setLicenseCount] = useState<number | null>(null);
-  const [approvalCount, setApprovalCount] = useState<number | null>(null);
-  const [mulkyaAlerts, setMulkyaAlerts] = useState<ExpiryAlertRow[]>([]);
-  const [mulkyaLoading, setMulkyaLoading] = useState(true);
-  const [ownProducts, setOwnProducts] = useState<ShmpInventoryProduct[]>([]);
-  const [categoryNames, setCategoryNames] = useState<Record<string, string>>({});
+  const userId = user?.id || getStoredAuth()?.id || null;
+  const cacheKey = userId ? dashboardCacheKey("shmp", userId) : null;
+  const cached = useDashboardCache<ShmpDashSnapshot>(cacheKey)?.data ?? null;
+  const [live, setLive] = useState<ShmpDashSnapshot | null>(null);
+  const [fetching, setFetching] = useState(false);
   const [pickedCategory, setPickedCategory] = useState<string | null>(null);
-  const [stock, setStock] = useState<{ skus: number; value: number } | null>(
-    null,
-  );
   const [epoch, setEpoch] = useState(0);
+  const view = live ?? cached;
+  const data = view?.data ?? null;
+  const hasOwnInventory = view?.hasOwnInventory ?? false;
+  const error = view?.error ?? null;
+  const kpi = view?.kpi ?? null;
+  const kpiError = view?.kpiError ?? null;
+  const storeCount = view?.storeCount ?? null;
+  const licenseCount = view?.licenseCount ?? null;
+  const approvalCount = view?.approvalCount ?? null;
+  const mulkyaAlerts = view?.mulkyaAlerts ?? [];
+  const ownProducts = view?.ownProducts ?? [];
+  const categoryNames = view?.categoryNames ?? {};
+  const stock = view?.stock ?? null;
+  const loading = fetching || (!data && !error);
+  const kpiLoading = fetching || (!kpi && !kpiError && !data);
+  const mulkyaLoading = fetching && mulkyaAlerts.length === 0 && !data;
 
   const reload = () => {
-    setLoading(true);
-    setKpiLoading(true);
-    setMulkyaLoading(true);
+    setFetching(true);
     setEpoch((value) => value + 1);
   };
 
   useEffect(() => {
-    if (!user?.id) return;
-    const userId = user.id;
+    if (!user?.id || !cacheKey) return;
+    const record = readDashboardCache<ShmpDashSnapshot>(cacheKey);
+    if (epoch === 0 && dashboardCacheIsFresh(record)) return;
+
+    const userIdForLoad = user.id;
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 20000);
     let cancelled = false;
+    setFetching(true);
 
     void (async () => {
       const [summaryResult, companiesResult, storesResult, kpiResult, mulkyaResult, approvalsResult, deliveredResult, categoriesResult] =
         await Promise.allSettled([
-          shmpDashboard({ signal: controller.signal }),
+          shmpDashboard({ signal: controller.signal, fresh: epoch > 0 }),
           getCompanies(),
           shmpStores(),
-          getAdminKpiDashboard(userId, { companyKey: "shmp" }),
+          getAdminKpiDashboard(userIdForLoad, { companyKey: "shmp", fresh: epoch > 0 }),
           getMulkyaAlerts("shmp"),
           getApprovalQueue(),
           loadShmpDeliveredSales(),
@@ -141,21 +201,27 @@ export default function ShmpDashboardPage() {
       }
       if (cancelled) return;
 
+      const next: ShmpDashSnapshot = {
+        data: null,
+        hasOwnInventory: false,
+        kpi: null,
+        kpiError: null,
+        storeCount: null,
+        licenseCount: null,
+        approvalCount: null,
+        mulkyaAlerts: [],
+        ownProducts: [],
+        categoryNames: {},
+        stock: null,
+        error: null,
+      };
+
       if (summaryResult.status === "fulfilled") {
-        setData(summaryResult.value);
-        setError(null);
+        next.data = summaryResult.value;
       } else {
         const reason = summaryResult.reason;
-        const aborted =
-          reason instanceof DOMException && reason.name === "AbortError";
-        setData(null);
-        setError(
-          aborted
-            ? "Dashboard request timed out"
-            : reason instanceof Error
-              ? reason.message
-              : "Failed to load",
-        );
+        next.error =
+          reason instanceof Error ? reason.message : "Failed to load";
       }
 
       if (categoriesResult.status === "fulfilled" && Array.isArray(categoriesResult.value)) {
@@ -164,52 +230,37 @@ export default function ShmpDashboardPage() {
           const name = String(row.masterCategoryName || "").trim();
           if (row._id && name) names[String(row._id)] = name;
         }
-        setCategoryNames(names);
-      } else {
-        setCategoryNames({});
+        next.categoryNames = names;
       }
 
       if (productsOk) {
         const list = Array.isArray(products) ? products : [];
         const own = list.filter((product) => isFreshShmpInventory(product));
-        setHasOwnInventory(own.length > 0);
-        setOwnProducts(own);
-        setStock(shmpStockSnapshot(own));
-      } else {
-        setHasOwnInventory(false);
-        setOwnProducts([]);
-        setStock(null);
+        next.hasOwnInventory = own.length > 0;
+        next.ownProducts = own.map(slimOwnProduct);
+        next.stock = shmpStockSnapshot(own);
       }
 
       if (storesResult.status === "fulfilled") {
         const rows = Array.isArray(storesResult.value) ? storesResult.value : [];
-        setStoreCount(rows.length);
-        setLicenseCount(
-          rows.filter((store) =>
-            isExpiringWithinDays(store.tradeLicenseExpiry, EXPIRY_ALERT_DAYS),
-          ).length,
-        );
-      } else {
-        setStoreCount(null);
-        setLicenseCount(null);
+        next.storeCount = rows.length;
+        next.licenseCount = rows.filter((store) =>
+          isExpiringWithinDays(store.tradeLicenseExpiry, EXPIRY_ALERT_DAYS),
+        ).length;
       }
 
       if (mulkyaResult.status === "fulfilled") {
-        setMulkyaAlerts(mulkyaResult.value.vehicles || []);
-      } else {
-        setMulkyaAlerts([]);
+        next.mulkyaAlerts = mulkyaResult.value.vehicles || [];
       }
-      setMulkyaLoading(false);
 
       const shmpCompanyId = resolveSalesCompanyByKey("shmp", companies)?.id || "";
       if (approvalsResult.status === "fulfilled" && shmpCompanyId) {
-        setApprovalCount(
-          countPendingForCompany(approvalsResult.value, shmpCompanyId),
+        next.approvalCount = countPendingForCompany(
+          approvalsResult.value,
+          shmpCompanyId,
         );
       } else if (approvalsResult.status === "fulfilled") {
-        setApprovalCount(0);
-      } else {
-        setApprovalCount(null);
+        next.approvalCount = 0;
       }
 
       if (kpiResult.status === "fulfilled") {
@@ -217,27 +268,28 @@ export default function ShmpDashboardPage() {
           deliveredResult.status === "fulfilled"
             ? deliveredResult.value
             : summarizeShmpDeliveries([], []);
-        setKpi(withShmpDeliveredSales(kpiResult.value, delivered));
-        setKpiError(null);
+        next.kpi = withShmpDeliveredSales(kpiResult.value, delivered);
       } else {
         const reason = kpiResult.reason;
-        setKpi(null);
-        setKpiError(
-          reason instanceof Error ? reason.message : "Failed to load KPIs",
-        );
+        next.kpiError =
+          reason instanceof Error ? reason.message : "Failed to load KPIs";
       }
 
-      window.clearTimeout(timer);
-      setLoading(false);
-      setKpiLoading(false);
+      if (next.data) writeDashboardCache(cacheKey, next);
+      if (cancelled) return;
+      setLive((current) => {
+        if (next.data || next.kpi) return next;
+        if (current || cached) return current;
+        return next;
+      });
+      setFetching(false);
     })();
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
       controller.abort();
     };
-  }, [user?.id, epoch]);
+  }, [user?.id, cacheKey, epoch]);
 
   const staffToday = data?.staffToday || emptyStaff;
   const byCat = useMemo(() => {

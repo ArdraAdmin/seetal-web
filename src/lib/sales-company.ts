@@ -150,11 +150,18 @@ export function isProductAllowed(product: Product, access: SalesCompanyAccess) {
   return false;
 }
 
+export function shownInSalesCatalog(product: { isDisplay?: boolean }) {
+  return product.isDisplay !== false;
+}
+
 export function filterAllowedProducts(
   products: Product[],
   access: SalesCompanyAccess,
 ) {
-  return products.filter((product) => isProductAllowed(product, access));
+  return products.filter(
+    (product) =>
+      shownInSalesCatalog(product) && isProductAllowed(product, access),
+  );
 }
 
 export function companyQueryPayload(access: SalesCompanyAccess) {
@@ -174,7 +181,11 @@ export function defaultSalesCompanyAccess(
   };
 }
 
-let memoryCatalog: { accessKey: string; products: Product[] } | null = null;
+let memoryCatalog: {
+  accessKey: string;
+  products: Product[];
+  savedAt: number;
+} | null = null;
 let filteredCatalog: { key: string; products: Product[] } | null = null;
 let allowedIdsCache: { key: string; ids: Set<string> | null } | null = null;
 
@@ -254,7 +265,7 @@ function slimSalesProduct(product: Product): Product {
 }
 
 function scheduleSlimPersist(
-  entry: { accessKey: string; products: Product[] },
+  entry: { accessKey: string; products: Product[]; savedAt: number },
   rawLength: number,
 ) {
   const payload = JSON.stringify(entry);
@@ -287,17 +298,26 @@ export function dropSalesCatalogCache() {
   }
 }
 
-export function loadCachedCatalog(): { accessKey: string; products: Product[] } | null {
+export function loadCachedCatalog(): {
+  accessKey: string;
+  products: Product[];
+  savedAt: number;
+} | null {
   if (memoryCatalog) return memoryCatalog;
   if (typeof window === "undefined") return null;
   try {
     const raw = localStorage.getItem(CATALOG_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as { accessKey?: string; products?: Product[] };
+    const parsed = JSON.parse(raw) as {
+      accessKey?: string;
+      products?: Product[];
+      savedAt?: number;
+    };
     if (!Array.isArray(parsed.products)) return null;
     memoryCatalog = {
       accessKey: String(parsed.accessKey || ""),
       products: parsed.products.map(slimSalesProduct),
+      savedAt: Number(parsed.savedAt) || 0,
     };
     if (memoryCatalog.products.length > 0) {
       scheduleSlimPersist(memoryCatalog, raw.length);
@@ -313,6 +333,7 @@ export function saveCachedCatalog(access: SalesCompanyAccess, products: Product[
   memoryCatalog = {
     accessKey: accessKey(access),
     products: products.map(slimSalesProduct),
+    savedAt: Date.now(),
   };
   filteredCatalog = null;
   try {
@@ -365,6 +386,13 @@ export function loadAllowedProductIds(
   } catch {
     return null;
   }
+}
+
+/** A catalog saved before this session cannot be trusted for the catalog checkbox. */
+export function salesCatalogIsFresh(maxAgeMs = 60_000) {
+  const cached = loadCachedCatalog();
+  if (!cached?.savedAt) return false;
+  return Date.now() - cached.savedAt < maxAgeMs;
 }
 
 export function catalogForAccess(access: SalesCompanyAccess): Product[] | null {

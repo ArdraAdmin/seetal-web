@@ -1,6 +1,7 @@
 import { describeApiError } from "./api-error-message";
 import { getStoredAuth } from "./auth";
 import { noteRejectedSession } from "./session";
+import { notifyTasksChanged } from "./task-events";
 import {
   normalizeTask,
   parseTaskAssignees,
@@ -97,6 +98,7 @@ export async function createTask(input: TaskWrite): Promise<WorkTask> {
     body && typeof body === "object" ? (body as { task?: unknown }).task : null,
   );
   if (!task) throw new ApiError("Task could not be read", 500);
+  notifyTasksChanged();
   return task;
 }
 
@@ -109,9 +111,11 @@ export async function updateTask(id: string, input: TaskWrite): Promise<WorkTask
     body && typeof body === "object" ? (body as { task?: unknown }).task : null,
   );
   if (!task) throw new ApiError("Task could not be read", 500);
+  notifyTasksChanged();
   return task;
 }
 
 export async function deleteTask(id: string) {
   await request(`/work-tasks/${encodeURIComponent(id)}`, { method: "DELETE" });
+  notifyTasksChanged();
 }

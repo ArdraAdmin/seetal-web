@@ -6,93 +6,97 @@ import { TaskTodo } from "@/components/TaskTodo";
 import { useAuth } from "@/components/AuthProvider";
 import { useDubaiNow } from "@/components/StlFeatureUi";
 import { getMulkyaAlerts } from "@/lib/api";
+import { getStoredAuth } from "@/lib/auth";
 import type { ExpiryAlertRow } from "@/lib/expiry-window";
 import { opsStatsFromDashboard } from "@/lib/admin-kpi";
+import {
+  dashboardCacheIsFresh,
+  dashboardCacheKey,
+  readDashboardCache,
+  writeDashboardCache,
+} from "@/lib/dashboard-cache";
+import { useDashboardCache } from "@/lib/use-dashboard-cache";
 import {
   getAdminKpiDashboard,
   type AdminKpiDashboard,
 } from "@/lib/stl-features-api";
 
+type StlDashboardSnapshot = {
+  kpi: AdminKpiDashboard;
+  mulkyaAlerts: ExpiryAlertRow[];
+};
+
 export default function AdminDashboardPage() {
   const { user } = useAuth();
   const dubai = useDubaiNow();
-  const [kpi, setKpi] = useState<AdminKpiDashboard | null>(null);
-  const [kpiLoading, setKpiLoading] = useState(true);
+  const userId = user?.id || getStoredAuth()?.id || null;
+  const cacheKey = userId ? dashboardCacheKey("stl", userId) : null;
+  const cached = useDashboardCache<StlDashboardSnapshot>(cacheKey);
+  const [live, setLive] = useState<StlDashboardSnapshot | null>(null);
+  const [fetching, setFetching] = useState(false);
   const [kpiError, setKpiError] = useState<string | null>(null);
   const [kpiEpoch, setKpiEpoch] = useState(0);
-  const [mulkyaAlerts, setMulkyaAlerts] = useState<ExpiryAlertRow[]>([]);
-  const [mulkyaLoading, setMulkyaLoading] = useState(true);
+  const view = live ?? cached?.data ?? null;
+  const kpi = view?.kpi ?? null;
+  const mulkyaAlerts = view?.mulkyaAlerts ?? [];
+  const kpiLoading = !kpi && (fetching || !kpiError);
   const stats = useMemo(() => opsStatsFromDashboard(kpi), [kpi]);
 
   useEffect(() => {
-    if (!user?.id) return;
-    const userId = user.id;
+    if (!user?.id || !cacheKey) return;
+    const record = readDashboardCache<StlDashboardSnapshot>(cacheKey);
+    if (kpiEpoch === 0 && dashboardCacheIsFresh(record)) return;
+
+    const userIdForLoad = user.id;
     let cancelled = false;
+    setFetching(true);
 
     void (async () => {
       try {
-        const data = await getAdminKpiDashboard(userId, { companyKey: "stl" });
+        const [data, mulkya] = await Promise.all([
+          getAdminKpiDashboard(userIdForLoad, {
+            companyKey: "stl",
+            fresh: kpiEpoch > 0,
+          }),
+          getMulkyaAlerts().catch(() => ({ vehicles: [] as ExpiryAlertRow[] })),
+        ]);
+        const next = {
+          kpi: data,
+          mulkyaAlerts: mulkya.vehicles || [],
+        };
+        writeDashboardCache(cacheKey, next);
         if (cancelled) return;
-        setKpi(data);
+        setLive(next);
         setKpiError(null);
       } catch (e) {
         if (cancelled) return;
         setKpiError(e instanceof Error ? e.message : "Failed to load KPIs");
       } finally {
-        if (!cancelled) setKpiLoading(false);
+        if (!cancelled) setFetching(false);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [user, kpiEpoch]);
+  }, [user?.id, cacheKey, kpiEpoch]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    void (async () => {
-      try {
-        const data = await getMulkyaAlerts();
-        if (cancelled) return;
-        setMulkyaAlerts(data.vehicles || []);
-      } catch {
-        if (!cancelled) setMulkyaAlerts([]);
-      } finally {
-        if (!cancelled) setMulkyaLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [kpiEpoch]);
+  const refresh = () => setKpiEpoch((n) => n + 1);
 
   return (
     <div className="space-y-8">
       <KpiDashboard
       dubai={dubai}
-      loading={kpiLoading}
-      onRefresh={() => {
-        setKpiLoading(true);
-        setMulkyaLoading(true);
-        setKpiEpoch((n) => n + 1);
-      }}
+      loading={fetching || kpiLoading}
+      onRefresh={refresh}
       kpi={kpi}
       kpiError={kpiError}
-      onRetryKpi={() => {
-        setKpiLoading(true);
-        setMulkyaLoading(true);
-        setKpiEpoch((n) => n + 1);
-      }}
+      onRetryKpi={refresh}
       stats={stats}
       statsError={null}
-      onRetryStats={() => {
-        setKpiLoading(true);
-        setKpiEpoch((n) => n + 1);
-      }}
+      onRetryStats={refresh}
       mulkyaAlerts={mulkyaAlerts}
-      mulkyaLoading={mulkyaLoading}
+      mulkyaLoading={!view && fetching}
       beforeInsights={<TaskTodo portal="stl" />}
       />
     </div>

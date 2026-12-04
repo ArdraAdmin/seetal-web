@@ -94,11 +94,13 @@ export const shmpDashboard = (params?: {
   from?: string;
   to?: string;
   signal?: AbortSignal;
+  fresh?: boolean;
 }) => {
   const q = new URLSearchParams();
   if (params?.companyId) q.set("companyId", params.companyId);
   if (params?.from) q.set("from", params.from);
   if (params?.to) q.set("to", params.to);
+  if (params?.fresh) q.set("fresh", "1");
   const qs = q.toString();
   return shmpRequest<ShmpDashboardSummary>(
     `/dashboard/summary${qs ? `?${qs}` : ""}`,

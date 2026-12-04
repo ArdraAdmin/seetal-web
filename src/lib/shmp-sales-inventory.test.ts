@@ -129,6 +129,19 @@ describe("filterShmpSalesInventory", () => {
     )!,
   ];
 
+  it("hides an item that is not displayed in the catalog", () => {
+    assert.equal(
+      productFromShmpStoreDoc({ ...assignedDoc, isDisplay: false }, storeId),
+      null,
+    );
+    const hidden = productFromShmpStoreDoc(assignedDoc, storeId);
+    assert.ok(hidden);
+    assert.equal(
+      filterShmpSalesInventory([{ ...hidden, isDisplay: false }]).length,
+      0,
+    );
+  });
+
   it("filters by name, item code, and store item code", () => {
     assert.equal(filterShmpSalesInventory(products, "tile").length, 1);
     assert.equal(filterShmpSalesInventory(products, "DEMO-1").length, 1);

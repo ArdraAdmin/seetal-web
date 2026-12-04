@@ -5,7 +5,9 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState, type ComponentType } from "react";
 import { ListTodo, LogOut, Menu, Truck, X } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
+import { SidebarCountBadge } from "./SidebarCountBadge";
 import { useAuth } from "./AuthProvider";
+import { usePendingTaskCount } from "./usePendingTaskCount";
 
 type NavIcon = ComponentType<{ className?: string; strokeWidth?: number }>;
 
@@ -18,6 +20,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pendingTasks = usePendingTaskCount(true);
 
   useEffect(() => {
     document.body.classList.toggle("nav-open", mobileOpen);
@@ -57,10 +60,17 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
             {NAV.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               const Icon = item.icon;
+              const waiting = item.href === "/driver/tasks" ? pendingTasks : 0;
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    title={
+                      waiting > 0 ? `${item.label}, ${waiting} pending` : item.label
+                    }
+                    aria-label={
+                      waiting > 0 ? `${item.label}, ${waiting} pending` : undefined
+                    }
                     onClick={() => setMobileOpen(false)}
                     className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-black transition ${
                       active ? "bg-white shadow-sm" : "hover:bg-white/50"
@@ -68,6 +78,7 @@ export function DriverShell({ children }: { children: React.ReactNode }) {
                   >
                     <Icon className="h-4 w-4 shrink-0 text-black" strokeWidth={1.75} />
                     <span>{item.label}</span>
+                    <SidebarCountBadge count={waiting} placement="inline" />
                   </Link>
                 </li>
               );

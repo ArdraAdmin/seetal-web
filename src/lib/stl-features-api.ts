@@ -226,11 +226,12 @@ export async function getSalesAccountDashboard(
 
 export async function getAdminKpiDashboard(
   userId: string,
-  opts?: { companyKey?: CompanyKey; companyId?: string },
+  opts?: { companyKey?: CompanyKey; companyId?: string; fresh?: boolean },
 ) {
   const qs = new URLSearchParams({ userId });
   if (opts?.companyKey) qs.set("companyKey", opts.companyKey);
   if (opts?.companyId) qs.set("companyId", opts.companyId);
+  if (opts?.fresh) qs.set("fresh", "1");
   return request<AdminKpiDashboard>(`/admin/dashboard?${qs}`);
 }
 

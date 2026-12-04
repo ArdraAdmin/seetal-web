@@ -33,7 +33,9 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
+import { SidebarCountBadge } from "./SidebarCountBadge";
 import { useAuth } from "./AuthProvider";
+import { usePendingTaskCount } from "./usePendingTaskCount";
 import {
   onSelectedSalesCompanyChange,
   salesWorkspaceDisplayName,
@@ -124,6 +126,8 @@ export function SalesShell({
   const [companyLabel, setCompanyLabel] = useState("");
 
   const navItems = salesNav(attendanceLocked, user?.extraModules);
+  const showTasks = navItems.some((item) => item.href === "/sales/tasks");
+  const pendingTasks = usePendingTaskCount(showTasks);
 
   useEffect(() => {
     setCollapsed(localStorage.getItem(COLLAPSE_KEY) === "1");
@@ -199,20 +203,38 @@ export function SalesShell({
                   ? pathname === "/sales" || pathname.startsWith("/sales/stores")
                   : pathname.startsWith(item.href);
               const Icon = item.icon;
+              const waiting = item.href === "/sales/tasks" ? pendingTasks : 0;
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    title={item.label}
+                    title={
+                      waiting > 0 ? `${item.label}, ${waiting} pending` : item.label
+                    }
+                    aria-label={
+                      waiting > 0 ? `${item.label}, ${waiting} pending` : undefined
+                    }
                     onClick={() => setMobileOpen(false)}
                     className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-[13.5px] font-medium text-black transition ${
                       collapsed ? "lg:justify-center lg:px-2" : ""
                     } ${active ? "bg-white shadow-sm" : "hover:bg-white/50"}`}
                   >
-                    <Icon className="h-4 w-4 shrink-0 text-black" strokeWidth={1.75} />
+                    <span className="relative inline-flex shrink-0">
+                      <Icon className="h-4 w-4 shrink-0 text-black" strokeWidth={1.75} />
+                      <SidebarCountBadge
+                        count={waiting}
+                        placement="icon"
+                        collapsed={collapsed}
+                      />
+                    </span>
                     <span className={collapsed ? "lg:hidden" : undefined}>
                       {item.label}
                     </span>
+                    <SidebarCountBadge
+                      count={waiting}
+                      placement="inline"
+                      collapsed={collapsed}
+                    />
                   </Link>
                 </li>
               );

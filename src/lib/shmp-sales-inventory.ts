@@ -141,6 +141,7 @@ export function productFromShmpStoreDoc(
 ): Product | null {
   const id = idString(doc._id);
   if (!id) return null;
+  if (doc.isDisplay === false) return null;
   const profile = matchingStoreProfile(doc.storeProfileList, storeId);
   if (!isDisplayedStoreProfile(profile)) return null;
 
@@ -222,9 +223,10 @@ export function filterShmpSalesInventory(
   const needle = tag.trim().toLowerCase();
   const category = cat.trim();
   const sub = subCat.trim().toLowerCase();
-  if (!needle && !category && !sub) return products;
+  const visible = products.filter((product) => product.isDisplay !== false);
+  if (!needle && !category && !sub) return visible;
 
-  return products.filter((product) => {
+  return visible.filter((product) => {
     if (needle) {
       const hay = [
         product.itemName,

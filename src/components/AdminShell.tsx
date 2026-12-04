@@ -32,7 +32,9 @@ import {
   X,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
+import { SidebarCountBadge } from "./SidebarCountBadge";
 import { useAuth } from "./AuthProvider";
+import { usePendingTaskCount } from "./usePendingTaskCount";
 import { getApprovalQueue } from "@/lib/api";
 import {
   APPROVALS_CHANGED_EVENT,
@@ -387,6 +389,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   });
   const navItems = navTargetsForActive(navEntries);
   const showApprovals = navItems.some((item) => item.href === "/admin/approvals");
+  const showTasks = navItems.some((item) => item.href === "/admin/tasks");
+  const pendingTasks = usePendingTaskCount(showTasks, "stl");
   const showSettings =
     !user?.customAccess || sellingModuleVisible(user.customAccess, "settings");
 
@@ -496,20 +500,25 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 const active = navItemActive(item, pathname, navItems, "/admin");
                 const Icon = item.icon;
                 const waiting =
-                  item.href === "/admin/approvals" ? pendingApprovals : 0;
-                const waitingLabel = waiting > 99 ? "99+" : String(waiting);
+                  item.href === "/admin/approvals"
+                    ? pendingApprovals
+                    : item.href === "/admin/tasks"
+                      ? pendingTasks
+                      : 0;
+                const waitingWord =
+                  item.href === "/admin/tasks" ? "pending" : "waiting";
                 return (
                   <li key={item.href}>
                     <Link
                       href={item.href}
                       title={
                         waiting > 0
-                          ? `${item.label}, ${waiting} waiting`
+                          ? `${item.label}, ${waiting} ${waitingWord}`
                           : item.label
                       }
                       aria-label={
                         waiting > 0
-                          ? `${item.label}, ${waiting} waiting`
+                          ? `${item.label}, ${waiting} ${waitingWord}`
                           : undefined
                       }
                       onClick={() => {
@@ -530,24 +539,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                           className="h-4 w-4 shrink-0 text-black"
                           strokeWidth={1.75}
                         />
-                        {waiting > 0 && collapsed ? (
-                          <span className="absolute -top-2 -right-2.5 z-10 hidden h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-0.5 text-[10px] font-bold leading-none text-white lg:inline-flex">
-                            {waitingLabel}
-                          </span>
-                        ) : null}
+                        <SidebarCountBadge
+                          count={waiting}
+                          placement="icon"
+                          collapsed={collapsed}
+                        />
                       </span>
                       <span className={collapsed ? "lg:hidden" : undefined}>
                         {item.label}
                       </span>
-                      {waiting > 0 ? (
-                        <span
-                          className={`ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-bold leading-none text-white ${
-                            collapsed ? "lg:hidden" : ""
-                          }`}
-                        >
-                          {waitingLabel}
-                        </span>
-                      ) : null}
+                      <SidebarCountBadge
+                        count={waiting}
+                        placement="inline"
+                        collapsed={collapsed}
+                      />
                     </Link>
                   </li>
                 );

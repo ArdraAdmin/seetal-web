@@ -31,6 +31,7 @@ function matchingProfile(
 function toAssignedProduct(doc: Record<string, unknown>, homesId: string) {
   const id = idString(doc._id);
   if (!id) return null;
+  if (doc.isDisplay === false) return null;
   const profile = matchingProfile(
     doc.storeProfileList as Array<Record<string, unknown>> | undefined,
     homesId,
@@ -154,6 +155,7 @@ export async function POST(req: Request) {
       .collection("products")
       .find({
         $and: [
+          { isDisplay: { $ne: false } },
           {
             storeProfileList: {
               $elemMatch: {

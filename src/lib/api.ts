@@ -39,6 +39,7 @@ import {
   replaceCachedCatalog,
   accessKey,
   catalogForAccess,
+  salesCatalogIsFresh,
   loadAllowedProductIds,
   loadCachedCatalog,
   loadDownloadedStores,
@@ -1357,6 +1358,7 @@ export async function getCompanyProducts(
   page = 1,
   limit = 500,
   query = "",
+  catalogOnly = false,
 ): Promise<CompanyProductsPage> {
   const data = await request<unknown>("/admin/company/products", {
     method: "POST",
@@ -1365,6 +1367,7 @@ export async function getCompanyProducts(
       page,
       limit,
       q: query.trim(),
+      ...(catalogOnly ? { catalogOnly: true } : {}),
     }),
   });
   if (Array.isArray(data)) {
@@ -1391,11 +1394,12 @@ export async function getCompanyProducts(
 export async function getAllCompanyProducts(
   companyId: string,
   onPage?: (soFar: CompanyProduct[], total: number) => void,
+  catalogOnly = false,
 ) {
   const products: CompanyProduct[] = [];
   const seen = new Set<string>();
   for (let page = 1; page <= 80; page++) {
-    const batch = await getCompanyProducts(companyId, page, 500);
+    const batch = await getCompanyProducts(companyId, page, 500, "", catalogOnly);
     for (const product of batch.products) {
       if (seen.has(product._id)) continue;
       seen.add(product._id);
@@ -3194,7 +3198,12 @@ function companyStubToProduct(row: CompanyProduct, companyId: string): Product {
     itemRef: row.itemRef,
     itemName: row.itemName,
     company: row.company || companyId,
+    isDisplay: row.isDisplay,
   };
+}
+
+function visibleCompanyProducts(products: Product[]) {
+  return products.filter((product) => product.isDisplay !== false);
 }
 
 async function enrichSalesProducts(products: Product[]) {
@@ -3226,9 +3235,11 @@ async function ensureCompanyStubs(companyId: string) {
   if (cached) return cached;
   let pending = companyStubInflight.get(companyId);
   if (!pending) {
-    pending = getAllCompanyProducts(companyId)
+    pending = getAllCompanyProducts(companyId, undefined, true)
       .then((rows) => {
-        const products = rows.map((row) => companyStubToProduct(row, companyId));
+        const products = visibleCompanyProducts(
+          rows.map((row) => companyStubToProduct(row, companyId)),
+        );
         companyStubCache.set(companyId, products);
         return products;
       })
@@ -3256,8 +3267,12 @@ async function loadCompanyInventorySlice(companyId: string, uiPage: number) {
     companyId,
     uiPage,
     SALES_INVENTORY_PAGE_SIZE,
+    "",
+    true,
   );
-  const rows = batch.products.map((row) => companyStubToProduct(row, companyId));
+  const rows = visibleCompanyProducts(
+    batch.products.map((row) => companyStubToProduct(row, companyId)),
+  );
   const fullDump =
     uiPage === 1 &&
     !batch.hasMore &&
@@ -3480,7 +3495,9 @@ async function runSalesInventorySync(userId: string) {
 }
 
 function allowedSalesProducts(list: Product[]) {
-  return filterAllowedProducts(list, loadSalesCompanyAccess());
+  return filterAllowedProducts(list, loadSalesCompanyAccess()).filter(
+    (product) => product.isDisplay !== false,
+  );
 }
 
 function withCompanyBody(body: Record<string, unknown>) {
@@ -3771,6 +3788,7 @@ export function localSalesInventoryPage(
   subCat = "",
   _storeId = "",
 ) {
+  if (!salesCatalogIsFresh()) return null;
   const catalog = catalogForAccess(loadSalesCompanyAccess());
   if (!catalog || catalog.length === 0) return null;
   if ((cat || subCat) && !catalogSupportsCategoryFilter(catalog)) return null;
