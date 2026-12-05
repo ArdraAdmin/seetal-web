@@ -1,6 +1,34 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { compactMoney, salesMoney } from "./sales.ts";
+import { compactMoney, readSalesCatalogPage, salesMoney } from "./sales.ts";
+
+describe("readSalesCatalogPage", () => {
+  it("treats a bare array as the whole catalogue", () => {
+    const page = readSalesCatalogPage([{ _id: "a" }, { _id: "b" }]);
+    assert.equal(page.done, true);
+    assert.equal(page.products.length, 2);
+  });
+
+  it("continues while the server says another page exists", () => {
+    const page = readSalesCatalogPage({
+      products: [{ _id: "a" }],
+      hasMore: true,
+    });
+    assert.equal(page.done, false);
+    assert.equal(page.products[0]._id, "a");
+  });
+
+  it("stops on a short page and on an empty page", () => {
+    assert.equal(
+      readSalesCatalogPage({ products: [{ _id: "a" }], hasMore: false }).done,
+      true,
+    );
+    assert.equal(
+      readSalesCatalogPage({ products: [], hasMore: true }).done,
+      true,
+    );
+  });
+});
 
 describe("compactMoney", () => {
   it("keeps small amounts at full precision", () => {

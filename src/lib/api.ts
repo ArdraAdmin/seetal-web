@@ -29,7 +29,7 @@ import type {
 } from "./types";
 import { isObjectId } from "./approval";
 import { normalizeArtwork } from "./product-artwork";
-import { asProductList, asStoreList, cartTotals, cartUnitPriceEdited, lineAggregate } from "./sales";
+import { asProductList, asStoreList, cartTotals, cartUnitPriceEdited, lineAggregate, readSalesCatalogPage } from "./sales";
 import { companyIds, salesField } from "./profiles";
 import { sanitizeSalesExtraModules } from "./sales-extra-modules";
 import {
@@ -345,10 +345,50 @@ function authUserFromPayload(
   };
 }
 
+export type LoginOtpChallenge = {
+  otpRequired: true;
+  challengeId: string;
+  email: string;
+};
+
+function loginOtpChallenge(
+  data: Record<string, unknown>,
+  fallbackEmail: string,
+): LoginOtpChallenge | null {
+  if (data.otpRequired !== true) return null;
+  const challengeId = String(data.challengeId ?? "").trim();
+  if (!challengeId) {
+    throw new ApiError("Sign-in code was not started", 400);
+  }
+  return {
+    otpRequired: true,
+    challengeId,
+    email: String(data.email ?? fallbackEmail),
+  };
+}
+
+async function authUserFromLoginResponse(
+  body: unknown,
+  headers: Headers,
+  fallbackEmail: string,
+): Promise<AuthUser | LoginOtpChallenge> {
+  const data =
+    body && typeof body === "object"
+      ? (body as Record<string, unknown>)
+      : {};
+  const challenge = loginOtpChallenge(data, fallbackEmail);
+  if (challenge) return challenge;
+  const token = String(data.token ?? headers.get("auth-token") ?? "");
+  if (!token) {
+    throw new ApiError("Login succeeded but no token was returned", 400);
+  }
+  return authUserFromPayload(data, fallbackEmail, token);
+}
+
 export async function login(
   email: string,
   password: string,
-): Promise<AuthUser> {
+): Promise<AuthUser | LoginOtpChallenge> {
   const { body, headers, ok, status } = await requestRaw(
     "/user/login",
     {
@@ -365,16 +405,43 @@ export async function login(
     );
   }
 
-  const data =
-    body && typeof body === "object"
-      ? (body as Record<string, unknown>)
-      : {};
-  const token = String(data.token ?? headers.get("auth-token") ?? "");
-  if (!token) {
-    throw new ApiError("Login succeeded but no token was returned", 400);
-  }
+  return authUserFromLoginResponse(body, headers, email);
+}
 
-  return authUserFromPayload(data, email, token);
+export async function verifyLoginOtp(
+  challengeId: string,
+  code: string,
+): Promise<AuthUser> {
+  const { body, headers, ok, status } = await requestRaw(
+    "/user/login/otp",
+    {
+      method: "POST",
+      body: JSON.stringify({ challengeId, code }),
+    },
+    false,
+  );
+  if (!ok) {
+    throw new ApiError(
+      errorMessage(body, `Request failed (${status})`),
+      status,
+    );
+  }
+  const signedIn = await authUserFromLoginResponse(body, headers, "");
+  if ("otpRequired" in signedIn) {
+    throw new ApiError("Sign-in code was not accepted", 400);
+  }
+  return signedIn;
+}
+
+export async function resendLoginOtp(challengeId: string): Promise<void> {
+  await request<{ ok?: boolean }>(
+    "/user/login/otp/resend",
+    {
+      method: "POST",
+      body: JSON.stringify({ challengeId }),
+    },
+    false,
+  );
 }
 
 /** Refresh auth profile (environments, HR ACL) from STLAPI. */
@@ -3159,11 +3226,25 @@ export async function refreshSalesCompanyAccess(userId: string) {
   }
 }
 
+const SALES_CATALOG_DOWNLOAD_PAGE = 150;
+const SALES_CATALOG_DOWNLOAD_MAX_PAGES = 200;
+
 export async function downloadSalesCatalog(userId: string) {
-  const data = await request<unknown>(
-    `/sales/product?salesId=${encodeURIComponent(userId)}`,
-  );
-  return asProductList(data);
+  const products: Product[] = [];
+  const seen = new Set<string>();
+  for (let page = 1; page <= SALES_CATALOG_DOWNLOAD_MAX_PAGES; page++) {
+    const data = await request<unknown>(
+      `/sales/product?salesId=${encodeURIComponent(userId)}&page=${page}&limit=${SALES_CATALOG_DOWNLOAD_PAGE}`,
+    );
+    const batch = readSalesCatalogPage(data);
+    for (const product of batch.products) {
+      if (!product._id || seen.has(product._id)) continue;
+      seen.add(product._id);
+      products.push(product);
+    }
+    if (batch.done) return products;
+  }
+  throw new Error("Sales catalogue did not finish loading");
 }
 
 const SALES_ACCESS_REFRESH_MS = 30_000;
@@ -3327,9 +3408,10 @@ function warmSalesInventoryIndex() {
 const ASSIGNED_COMPANY_CATALOG_MAX = 2500;
 
 /**
- * `/sales/product` times out, and `/sales/products` is STL-first, so a smaller
- * company such as SHMP never appears on the first page. Build that catalog
- * from the company assignment list instead.
+ * `/sales/products` is STL-first, so a smaller company such as SHMP never
+ * appears on the first page. Build that catalog from the company assignment
+ * list instead. A company larger than the cap still falls through to the
+ * paged `/sales/product` download, which returns the same products.
  */
 async function catalogFromAssignedCompanies(
   access: SalesCompanyAccess,

@@ -198,3 +198,20 @@ export function asProductList(data: unknown): Product[] {
   }
   return [];
 }
+
+/** One page of the sales catalogue. An array is the legacy full dump. */
+export function readSalesCatalogPage(data: unknown): {
+  products: Product[];
+  done: boolean;
+} {
+  if (Array.isArray(data)) {
+    return { products: asProductList(data), done: true };
+  }
+  const products = asProductList(data);
+  const hasMore = Boolean(
+    data &&
+      typeof data === "object" &&
+      (data as { hasMore?: unknown }).hasMore,
+  );
+  return { products, done: !hasMore || products.length === 0 };
+}

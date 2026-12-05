@@ -537,6 +537,8 @@ export type PayrollRegisterRow = {
   sundayDays?: number;
   basicSalary: number;
   otherBenefits: number;
+  /** This person's Sunday rate. Empty when the company rate is used. */
+  sundayAllowance?: number | null;
   otSundays: number;
   totalSalary: number;
   food: number;

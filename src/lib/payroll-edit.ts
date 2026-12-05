@@ -54,6 +54,11 @@ export function roundPayrollMoney(value: number) {
   return Math.round((Number(value) || 0) * 100) / 100;
 }
 
+/** Basic + other benefits + this month's OT. The register total is the earned amount. */
+export function payrollPackageTotal(basic: number, other: number, ot: number) {
+  return roundPayrollMoney((Number(basic) || 0) + (Number(other) || 0) + (Number(ot) || 0));
+}
+
 /** Monthly food rate that produces this charge after annual leave and holiday days are removed. */
 export function foodRateFromCharge(charge: number, calendarDays: number, foodFreeDays: number) {
   if (!(charge > 0) || calendarDays <= 0) return null;

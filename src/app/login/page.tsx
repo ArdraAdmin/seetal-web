@@ -5,6 +5,7 @@ import { ClipboardList, Package, Warehouse } from "lucide-react";
 import { BrandLogo } from "@/components/BrandLogo";
 import { useAuth } from "@/components/AuthProvider";
 import { resumeClientSession } from "@/lib/auth";
+import { resendLoginOtp } from "@/lib/api";
 import { PrimaryButton, TextField } from "@/components/ui";
 
 const HIGHLIGHTS = [
@@ -26,11 +27,14 @@ const HIGHLIGHTS = [
 ];
 
 export default function LoginPage() {
-  const { login, loading: authLoading } = useAuth();
+  const { login, verifyLoginOtp, loading: authLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [challengeId, setChallengeId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [resending, setResending] = useState(false);
 
   useEffect(() => {
     resumeClientSession();
@@ -50,11 +54,32 @@ export default function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(email.trim(), password);
+      if (challengeId) {
+        await verifyLoginOtp(challengeId, code);
+        return;
+      }
+      const result = await login(email.trim(), password);
+      if (result?.otpRequired) {
+        setChallengeId(result.challengeId);
+        setCode("");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign-in failed");
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function onResend() {
+    if (!challengeId) return;
+    setError(null);
+    setResending(true);
+    try {
+      await resendLoginOtp(challengeId);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send a new code");
+    } finally {
+      setResending(false);
     }
   }
 
@@ -147,30 +172,50 @@ export default function LoginPage() {
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-brand-dark">
                 Welcome back
               </p>
-              <h2 className="mt-2 text-2xl font-bold text-ink">Sign in</h2>
+              <h2 className="mt-2 text-2xl font-bold text-ink">
+                {challengeId ? "Enter your code" : "Sign in"}
+              </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Use your Seetal email and password to continue.
+                {challengeId
+                  ? `We sent a 6-digit code to ${email.trim()}. It expires in 10 minutes.`
+                  : "Use your Seetal email and password to continue."}
               </p>
             </div>
 
             <form onSubmit={onSubmit} className="space-y-4">
-              <TextField
-                label="Email"
-                type="email"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@company.com"
-              />
-              <TextField
-                label="Password"
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
+              {challengeId ? (
+                <TextField
+                  label="Email code"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="6-digit code"
+                  maxLength={6}
+                />
+              ) : (
+                <>
+                  <TextField
+                    label="Email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@company.com"
+                  />
+                  <TextField
+                    label="Password"
+                    type="password"
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </>
+              )}
 
               {error ? (
                 <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
@@ -180,11 +225,40 @@ export default function LoginPage() {
 
               <PrimaryButton
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || resending}
                 className="mt-2 w-full py-2.5 text-base"
               >
-                {submitting ? "Signing in…" : "Sign in"}
+                {submitting
+                  ? challengeId
+                    ? "Checking code…"
+                    : "Signing in…"
+                  : challengeId
+                    ? "Continue"
+                    : "Sign in"}
               </PrimaryButton>
+              {challengeId ? (
+                <div className="flex items-center justify-between gap-3 text-sm">
+                  <button
+                    type="button"
+                    className="font-medium text-ink underline-offset-2 hover:underline"
+                    onClick={() => {
+                      setChallengeId(null);
+                      setCode("");
+                      setError(null);
+                    }}
+                  >
+                    Use a different account
+                  </button>
+                  <button
+                    type="button"
+                    className="font-medium text-brand-dark disabled:opacity-50"
+                    disabled={resending || submitting}
+                    onClick={() => void onResend()}
+                  >
+                    {resending ? "Sending…" : "Resend code"}
+                  </button>
+                </div>
+              ) : null}
             </form>
           </div>
         </div>

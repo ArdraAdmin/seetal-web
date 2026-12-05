@@ -101,6 +101,7 @@ export function KpiDashboard({
   beforeInsights,
   insightExtra,
   inventoryValue,
+  inventoryLoading = false,
   storeCount,
   skuCount,
 }: {
@@ -122,6 +123,8 @@ export function KpiDashboard({
   insightExtra?: ReactNode;
   /** null means the figure could not be loaded. Omit to use the KPI payload. */
   inventoryValue?: number | null;
+  /** Own-stock value is still loading. Keeps the inventory card on a skeleton. */
+  inventoryLoading?: boolean;
   storeCount?: number | null;
   skuCount?: number | null;
 }) {
@@ -303,7 +306,7 @@ export function KpiDashboard({
                 detail={inventory.abbreviated ? inventory.full : undefined}
                 href={inventoryHref}
               />
-                ) : loading ? (
+                ) : loading || inventoryLoading ? (
                   <HeroSkeleton />
                 ) : (
               <HeroCard
@@ -541,7 +544,7 @@ export function KpiDashboard({
             icon={Package}
             value={
               skuTotal == null
-                ? loading
+                ? loading || inventoryLoading
                   ? undefined
                   : "—"
                 : formatCount(skuTotal)

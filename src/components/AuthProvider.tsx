@@ -9,7 +9,13 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, fetchCurrentUser, login as apiLogin } from "@/lib/api";
+import {
+  ApiError,
+  fetchCurrentUser,
+  login as apiLogin,
+  verifyLoginOtp as apiVerifyLoginOtp,
+  type LoginOtpChallenge,
+} from "@/lib/api";
 import {
   canAccessEnvironment,
   clearAuth,
@@ -42,7 +48,8 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   environment: AppEnvironment | null;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<LoginOtpChallenge | void>;
+  verifyLoginOtp: (challengeId: string, code: string) => Promise<void>;
   logout: () => void;
   selectEnvironment: (env: AppEnvironment) => void;
   clearSelectedEnvironment: () => void;
@@ -136,9 +143,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = useCallback(
-    async (email: string, password: string) => {
-      const signedIn = await apiLogin(email, password);
+  const finishSignIn = useCallback(
+    async (signedIn: AuthUser) => {
       if (!signedIn?.token) {
         throw new Error("Sign-in failed");
       }
@@ -171,6 +177,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       router.replace(home);
     },
     [router],
+  );
+
+  const login = useCallback(
+    async (email: string, password: string) => {
+      const signedIn = await apiLogin(email, password);
+      if ("otpRequired" in signedIn && signedIn.otpRequired) {
+        return signedIn;
+      }
+      await finishSignIn(signedIn);
+    },
+    [finishSignIn],
+  );
+
+  const verifyLoginOtp = useCallback(
+    async (challengeId: string, code: string) => {
+      const signedIn = await apiVerifyLoginOtp(challengeId, code);
+      await finishSignIn(signedIn);
+    },
+    [finishSignIn],
   );
 
   const selectEnvironment = useCallback(
@@ -212,6 +237,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       environment,
       login,
+      verifyLoginOtp,
       logout,
       selectEnvironment,
       clearSelectedEnvironment,
@@ -221,6 +247,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       environment,
       login,
+      verifyLoginOtp,
       logout,
       selectEnvironment,
       clearSelectedEnvironment,

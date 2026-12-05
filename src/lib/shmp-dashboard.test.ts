@@ -251,4 +251,58 @@ describe("shmpStockSnapshot", () => {
       { skus: 2, value: 12.5 * (2 * 4 + 3) + 8 },
     );
   });
+
+  it("prices a carton by the carton ratio, not the piece count", () => {
+    assert.equal(
+      shmpStockSnapshot([
+        {
+          sellingPrice: 10,
+          sellingPriceUnit: "AED/Set",
+          ratio: 160,
+          cartonRatioValue: 16,
+          inQty: { amountInCartons: 2, amountInUnits: 80 },
+        },
+      ]).value,
+      10 * (2 * 16 + 80 / 10),
+    );
+  });
+
+  it("prices piece and carton stock in that price unit", () => {
+    assert.equal(
+      shmpStockSnapshot([
+        {
+          sellingPrice: 2,
+          sellingPriceUnit: "AED/Piece",
+          ratio: 160,
+          cartonRatioValue: 16,
+          inQty: { amountInCartons: 1, amountInUnits: 5 },
+        },
+      ]).value,
+      2 * (160 + 5),
+    );
+    assert.equal(
+      shmpStockSnapshot([
+        {
+          sellingPrice: 50,
+          sellingPriceUnit: "AED/Cartons",
+          ratio: 16,
+          inQty: { amountInCartons: 3, amountInUnits: 8 },
+        },
+      ]).value,
+      50 * (3 + 8 / 16),
+    );
+  });
+
+  it("leaves zero stock out of the value", () => {
+    assert.equal(
+      shmpStockSnapshot([
+        {
+          sellingPrice: 25,
+          ratio: 12,
+          inQty: { amountInCartons: 0, amountInUnits: 0 },
+        },
+      ]).value,
+      0,
+    );
+  });
 });

@@ -157,13 +157,52 @@ function categoryLine(
   };
 }
 
+function piecesPerCarton(product: ShmpStockProduct): number {
+  const ratio = Number(product.ratio);
+  if (Number.isFinite(ratio) && ratio > 0) return ratio;
+  const priced = pricedUnitsPerCarton(product);
+  return priced > 0 ? priced : 1;
+}
+
+/** Selling units in one carton. Same fallback as order pricing. */
+function pricedUnitsPerCarton(product: ShmpStockProduct): number {
+  const carton = Number(product.cartonRatioValue);
+  if (Number.isFinite(carton) && carton > 0) return carton;
+  const ratio = Number(product.ratio);
+  if (Number.isFinite(ratio) && ratio > 0) return ratio;
+  return 0;
+}
+
+/**
+ * On-hand value of one product.
+ * Cartons and leftover pieces are the stock. A carton is worth the selling
+ * price times the priced units inside it (the carton ratio), not every piece,
+ * unless the price itself is per piece. A carton price is the carton.
+ */
 export function stockLineValue(product: ShmpStockProduct): number {
   const price = Number(product.sellingPrice) || 0;
-  const ratio = Number(product.ratio);
-  const piecesPerCarton = ratio > 0 ? ratio : 1;
-  const cartons = Number(product.inQty?.amountInCartons) || 0;
-  const loose = Number(product.inQty?.amountInUnits) || 0;
-  return price * (cartons * piecesPerCarton + loose);
+  if (!(price > 0)) return 0;
+  const cartons = Math.max(0, Number(product.inQty?.amountInCartons) || 0);
+  const loose = Math.max(0, Number(product.inQty?.amountInUnits) || 0);
+  if (cartons === 0 && loose === 0) return 0;
+
+  const pieces = piecesPerCarton(product);
+  const unit = String(product.sellingPriceUnit || "").trim();
+
+  if (unit === "AED/Cartons") {
+    return price * (cartons + loose / pieces);
+  }
+  if (unit === "AED/Piece") {
+    return price * (cartons * pieces + loose);
+  }
+
+  const pricedPerCarton = pricedUnitsPerCarton(product);
+  const unitsPerCarton = pricedPerCarton > 0 ? pricedPerCarton : pieces;
+  const piecesPerPricedUnit =
+    unitsPerCarton > 0 ? pieces / unitsPerCarton : 1;
+  const looseUnits =
+    piecesPerPricedUnit > 0 ? loose / piecesPerPricedUnit : loose;
+  return price * (cartons * unitsPerCarton + looseUnits);
 }
 
 /** On-hand value of SHMP production stock, grouped by category. */
@@ -210,7 +249,9 @@ export type ShmpStockProduct = {
   source?: unknown;
   ownInventory?: unknown;
   sellingPrice?: number;
+  sellingPriceUnit?: string;
   ratio?: number;
+  cartonRatioValue?: number;
   inQty?: { amountInCartons?: number; amountInUnits?: number };
 };
 

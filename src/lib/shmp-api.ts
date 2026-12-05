@@ -95,12 +95,15 @@ export const shmpDashboard = (params?: {
   to?: string;
   signal?: AbortSignal;
   fresh?: boolean;
+  /** Today headcount and cartons ready, without category sales rollups. */
+  lite?: boolean;
 }) => {
   const q = new URLSearchParams();
   if (params?.companyId) q.set("companyId", params.companyId);
   if (params?.from) q.set("from", params.from);
   if (params?.to) q.set("to", params.to);
   if (params?.fresh) q.set("fresh", "1");
+  if (params?.lite) q.set("lite", "1");
   const qs = q.toString();
   return shmpRequest<ShmpDashboardSummary>(
     `/dashboard/summary${qs ? `?${qs}` : ""}`,

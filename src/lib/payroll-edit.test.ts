@@ -12,6 +12,7 @@ import {
   payrollGrandTotal,
   splitPayrollMoney,
   payrollFoodFreeDays,
+  payrollPackageTotal,
   standardFoodCharge,
 } from "./payroll-edit.ts";
 
@@ -20,6 +21,11 @@ describe("payroll edit", () => {
     assert.equal(currentPayrollMonth(new Date("2026-11-11T08:00:00.000Z")), "2026-11");
     assert.equal(currentPayrollMonth(new Date("2026-10-31T20:30:00.000Z")), "2026-11");
     assert.equal(currentPayrollMonth(new Date("2026-10-31T18:00:00.000Z")), "2026-10");
+  });
+
+  it("keeps the edit total as the package plus this month's OT", () => {
+    assert.equal(payrollPackageTotal(800, 300, 240), 1340);
+    assert.equal(payrollPackageTotal(800, 300, 0), 1100);
   });
 
   it("turns a typed food charge back into the monthly rate", () => {

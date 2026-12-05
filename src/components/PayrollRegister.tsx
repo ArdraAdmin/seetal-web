@@ -40,6 +40,7 @@ import {
   payrollMoneySum,
   roundPayrollMoney,
   payrollFoodFreeDays,
+  payrollPackageTotal,
   standardFoodCharge,
   type PayrollAbsentOrSickEntry,
   type PayrollFoodSplit,
@@ -394,19 +395,19 @@ export function PayrollRegister() {
     setEditing(source);
     setEditBasic(String(source.basicSalary));
     setEditOther(String(source.otherBenefits));
-    setEditSunday("");
-    setEditFood(source.food > 0);
+    setEditSunday(source.sundayAllowance == null ? "" : String(source.sundayAllowance));
+    setEditFood(source.foodChargeable === true);
     setEditPresent(String(source.presentDays));
     setEditAbsent(String(source.absentDays));
     setEditOt(String(source.otSundays));
-    setEditTotal(String(source.totalSalary));
+    setEditTotal(String(payrollPackageTotal(source.basicSalary, source.otherBenefits, source.otSundays)));
     setEditFoodAmount(String(source.food));
     setEditFines(String(row.fines || 0));
     setEditLoan("");
     setDayDate(`${month}-01`);
     setDayStatus("present");
     setDayReason("");
-    if (!user?.id) return;
+    if (scope === "shmp" || !user?.id) return;
     setEditLoading(true);
     const load = row.kind === "employee"
       ? getEmployeeHr(user.id, row.id)
@@ -419,6 +420,11 @@ export function PayrollRegister() {
         setEditOther(form.otherBenefits !== "" ? form.otherBenefits : String(row.otherBenefits));
         setEditSunday(form.sundayAllowance);
         setEditFood(form.foodServed);
+        setEditTotal(String(payrollPackageTotal(
+          Number(form.basicSalary) || row.basicSalary,
+          Number(form.otherBenefits !== "" ? form.otherBenefits : row.otherBenefits) || 0,
+          row.otSundays,
+        )));
       })
       .catch((err: unknown) => {
         if (editRequest.current !== request) return;
@@ -544,7 +550,7 @@ export function PayrollRegister() {
           presentDays: Number(editPresent),
           basicSalary: basic,
           otherBenefits: other,
-          totalSalary: roundPayrollMoney(basic + other + ot),
+          totalSalary: payrollPackageTotal(basic, other, ot),
           sundayAllowance: sundayDays > 0
             ? roundPayrollMoney(ot / sundayDays)
             : editSunday.trim() === "" ? "" : Number(editSunday),
@@ -1160,7 +1166,7 @@ export function PayrollRegister() {
                 </h2>
                 <p className="mt-1 text-xs text-slate-500">
                   {editing.name}. {scope === "shmp"
-                    ? "Changes are saved on this person's salary and attendance."
+                    ? "Salary amounts are saved for this month. Attendance changes are saved on the days."
                     : "Present and absent days come from attendance. Sunday allowance updates OT Sundays. Leave it blank to use the company default."}
                 </p>
               </div>
@@ -1256,7 +1262,7 @@ export function PayrollRegister() {
               onChange={(event) => {
                 setEditBasic(event.target.value);
                 if (scope === "shmp") {
-                  setEditTotal(String(roundPayrollMoney(Number(event.target.value) + Number(editOther) + Number(editOt))));
+                  setEditTotal(String(payrollPackageTotal(Number(event.target.value), Number(editOther), Number(editOt))));
                 }
               }}
             />
@@ -1271,7 +1277,7 @@ export function PayrollRegister() {
               onChange={(event) => {
                 setEditOther(event.target.value);
                 if (scope === "shmp") {
-                  setEditTotal(String(roundPayrollMoney(Number(editBasic) + Number(event.target.value) + Number(editOt))));
+                  setEditTotal(String(payrollPackageTotal(Number(editBasic), Number(event.target.value), Number(editOt))));
                 }
               }}
             />
@@ -1297,7 +1303,7 @@ export function PayrollRegister() {
                   disabled={editLoading || editSaving}
                   onChange={(event) => {
                     setEditOt(event.target.value);
-                    setEditTotal(String(roundPayrollMoney(Number(editBasic) + Number(editOther) + Number(event.target.value))));
+                    setEditTotal(String(payrollPackageTotal(Number(editBasic), Number(editOther), Number(event.target.value))));
                   }}
                 />
                 <TextField
