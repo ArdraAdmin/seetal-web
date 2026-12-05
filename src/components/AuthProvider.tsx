@@ -182,7 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(
     async (email: string, password: string) => {
       const signedIn = await apiLogin(email, password);
-      if ("otpRequired" in signedIn && signedIn.otpRequired) {
+      if ("otpRequired" in signedIn) {
         return signedIn;
       }
       await finishSignIn(signedIn);
