@@ -18,6 +18,7 @@ import {
   shmpNavVisible,
   shmpRecordAllowed,
 } from "./shmp-permissions";
+import { isSuperAdminEmail } from "./super-admin-emails";
 
 export const CUSTOM_COMPANY_KEYS = ["stl", "sarvah", "shmp", "shlaxmi"] as const;
 
@@ -227,11 +228,11 @@ export function companiesForSide(side: UserListSide): CustomCompanyKey[] {
   return side === "admin" ? [...SELLING_COMPANY_KEYS] : ["shmp"];
 }
 
-/** Only this account can grant the other portal while creating a custom user. */
+/** Super admins can grant the other portal while creating a custom user. */
 export const CROSS_PORTAL_ADMIN_EMAIL = "lav@shrseetal.com";
 
 export function canGrantCrossPortal(email: string | null | undefined) {
-  return String(email || "").trim().toLowerCase() === CROSS_PORTAL_ADMIN_EMAIL;
+  return isSuperAdminEmail(email);
 }
 
 /** Companies shown on the create/edit form. Other admins stay on their own side. */

@@ -266,13 +266,17 @@ describe("custom user access", () => {
     assert.equal(updated.ok, true);
   });
 
-  it("lets only lav offer both portals", () => {
+  it("lets super admins offer both portals", () => {
     assert.deepEqual(companiesOfferedToEditor("admin", "lav@shrseetal.com"), [
       "stl",
       "sarvah",
       "shlaxmi",
       "shmp",
     ]);
+    assert.deepEqual(
+      companiesOfferedToEditor("admin", "pratham@ardrainnovation.com"),
+      ["stl", "sarvah", "shlaxmi", "shmp"],
+    );
     assert.deepEqual(companiesOfferedToEditor("shmp", "Lav@shrseetal.com"), [
       "shmp",
       "stl",

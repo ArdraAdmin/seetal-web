@@ -1,8 +1,7 @@
 import { ObjectId, type Db } from "mongodb";
 import { getMongoClient } from "./mongo";
 import { userIdFromAuthHeader } from "./password";
-
-const SUPER_ADMIN_EMAIL = "lav@shrseetal.com";
+import { isSuperAdminEmail } from "../super-admin-emails";
 const SETTINGS_ID = "sundayDelivery";
 
 type SettingsDoc = {
@@ -38,7 +37,7 @@ async function actorIsSuperAdmin(token: string | null) {
     allowed:
       Boolean(user) &&
       user?.role === "Admin" &&
-      (flagged || email === SUPER_ADMIN_EMAIL),
+      (flagged || isSuperAdminEmail(email)),
   };
 }
 

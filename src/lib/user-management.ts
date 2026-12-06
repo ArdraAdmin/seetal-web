@@ -1,7 +1,11 @@
 export const ADMIN_USER_GROUPS = ["sales", "warehouse", "admins", "custom"] as const;
 
 /** STL portal admins. Other Admin-role logins are not listed or counted here. */
-export const PORTAL_ADMIN_EMAILS = ["lav@shrseetal.com", "admin@gmail.com"] as const;
+export const PORTAL_ADMIN_EMAILS = [
+  "lav@shrseetal.com",
+  "pratham@ardrainnovation.com",
+  "admin@gmail.com",
+] as const;
 export const SHMP_USER_GROUPS = [
   "supervisor",
   "workers",

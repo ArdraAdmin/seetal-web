@@ -40,7 +40,12 @@ import {
   APPROVALS_CHANGED_EVENT,
   pendingApprovalCount,
 } from "@/lib/approval";
-import { canAccessEnvironment, isSuperAdmin, isTrackingAdmin } from "@/lib/auth";
+import {
+  canAccessEnvironment,
+  isSuperAdmin,
+  isSuperAdminEmail,
+  isTrackingAdmin,
+} from "@/lib/auth";
 import { companyKeysWithModule, portalFieldVisible, sellingModuleVisible } from "@/lib/custom-users";
 import { salesFieldOn, salesHasExtraModule } from "@/lib/sales-extra-modules";
 import { canSeeBiometricDevices } from "@/lib/shmp-permissions";
@@ -72,9 +77,9 @@ type NavItem = {
   /** Selling company this inventory link belongs to. */
   companyKey?: InventoryCompanyKey;
   superAdminOnly?: boolean;
-  /** Tracking — lav@shrseetal.com only, after 5 Settings clicks. */
+  /** Tracking — super admins only, after 5 Settings clicks. */
   trackingOnly?: boolean;
-  /** Only lav@shrseetal.com (module permissions owner). */
+  /** Super admins who own module permissions. */
   lavOnly?: boolean;
   /** Hidden from custom users. Full admins only. */
   fullAdminOnly?: boolean;
@@ -317,8 +322,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 
-  const isLav =
-    String(user?.email || "").trim().toLowerCase() === "lav@shrseetal.com";
+  const isOwnerAdmin = isSuperAdminEmail(user?.email);
   const canSeeTracking = isTrackingAdmin(user) && trackingUnlocked;
 
   function itemVisible(item: NavItem) {
@@ -359,7 +363,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
     if (item.trackingOnly) return canSeeTracking;
     if (item.superAdminOnly) return isSuperAdmin(user);
-    if (item.lavOnly) return isLav;
+    if (item.lavOnly) return isOwnerAdmin;
     return true;
   }
 

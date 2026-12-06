@@ -14,6 +14,7 @@ import {
   type AppEnvironment,
 } from "./environment";
 import { salesModuleIds } from "./sales-extra-modules";
+import { isSuperAdminEmail } from "./super-admin-emails";
 
 export { AUTH_COOKIE, parseAuthCookie } from "./session";
 export { homePathForRole } from "./roles";
@@ -132,16 +133,13 @@ export function isAdmin(user: AuthUser | null): boolean {
   return user?.role === "Admin";
 }
 
-/** Tracking is limited to this admin account (email only — never API flags). */
+export { SUPER_ADMIN_EMAILS, isSuperAdminEmail } from "./super-admin-emails";
+
 export const TRACKING_ADMIN_EMAIL = "lav@shrseetal.com";
 
 export function isTrackingAdmin(user: AuthUser | null): boolean {
   if (user?.role !== "Admin") return false;
-  return (
-    String(user.email || "")
-      .trim()
-      .toLowerCase() === TRACKING_ADMIN_EMAIL
-  );
+  return isSuperAdminEmail(user.email);
 }
 
 /** Broader super-admin (Sunday delivery, etc.) — email or API flag. */

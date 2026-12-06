@@ -54,13 +54,20 @@ describe("user management groups", () => {
 });
 
 describe("portal admins", () => {
-  it("keeps only the two STL admin emails", () => {
+  it("keeps the STL admin emails", () => {
     const people = readPortalAdmins({
       users: [
         {
           _id: "1",
           name: "Lav",
           email: "lav@shrseetal.com",
+          role: "Admin",
+          field: { admin: { isSuperAdmin: true } },
+        },
+        {
+          _id: "5",
+          name: "Pratham",
+          email: "pratham@ardrainnovation.com",
           role: "Admin",
           field: { admin: { isSuperAdmin: true } },
         },
@@ -87,6 +94,13 @@ describe("portal admins", () => {
         id: "1",
         name: "Lav",
         email: "lav@shrseetal.com",
+        mobile: "",
+        detail: "Super admin",
+      },
+      {
+        id: "5",
+        name: "Pratham",
+        email: "pratham@ardrainnovation.com",
         mobile: "",
         detail: "Super admin",
       },
