@@ -985,12 +985,18 @@ export type StoreRequestRow = {
   eidDocumentUrl?: string;
   eidDocumentFileName?: string;
   requestedByName?: string;
+  reviewedByName?: string;
+  reviewedAt?: string | null;
   reviewNote?: string;
   createdAt?: string;
 };
 
-export function listStoreRequests(userId: string, environment?: "stl" | "shmp") {
-  const qs = new URLSearchParams({ userId, status: "pending" });
+export function listStoreRequests(
+  userId: string,
+  environment?: "stl" | "shmp",
+  status = "pending",
+) {
+  const qs = new URLSearchParams({ userId, status });
   if (environment) qs.set("environment", environment);
   return request<{ requests: StoreRequestRow[] }>(`/admin/store-requests?${qs}`);
 }

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 import type { StoreRequestRow } from "@/lib/api";
 import { formatTradeLicenseDate } from "@/lib/store-documents";
+import { formatOrderPlacedLabel } from "@/lib/warehouse";
 import { PrimaryButton, SecondaryButton } from "@/components/ui";
 
 function DetailRow({
@@ -39,6 +40,7 @@ export function StoreRequestDetailDialog({
   onApprove,
   onStartReject,
   onConfirmReject,
+  readOnly = false,
 }: {
   row: StoreRequestRow;
   busy: boolean;
@@ -49,6 +51,7 @@ export function StoreRequestDetailDialog({
   onApprove: () => void;
   onStartReject: () => void;
   onConfirmReject: () => void;
+  readOnly?: boolean;
 }) {
   const location = [row.city, row.country].filter(Boolean).join(", ");
   const expiry = formatTradeLicenseDate(row.tradeLicenseExpiry) || "—";
@@ -81,7 +84,9 @@ export function StoreRequestDetailDialog({
               Store request
             </h2>
             <p className="mt-1 text-xs text-slate-500">
-              Review every submitted detail before approving or rejecting.
+              {readOnly
+                ? "This store was already approved."
+                : "Review every submitted detail before approving or rejecting."}
             </p>
           </div>
           <button
@@ -101,6 +106,19 @@ export function StoreRequestDetailDialog({
             value={row.environment === "shmp" ? "SHMP" : "STL"}
           />
           <DetailRow label="Submitted by" value={row.requestedByName || ""} />
+          {readOnly ? (
+            <DetailRow
+              label="Approved by"
+              value={
+                [
+                  row.reviewedByName?.trim() || "Unknown",
+                  formatOrderPlacedLabel(row.reviewedAt),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+              }
+            />
+          ) : null}
           <DetailRow label="Alias" value={row.alias || ""} />
           <DetailRow label="Marks" value={row.marks || ""} />
           <DetailRow label="Phone" value={row.contactNumber || ""} />
@@ -159,18 +177,22 @@ export function StoreRequestDetailDialog({
             <SecondaryButton type="button" onClick={onClose} disabled={busy}>
               Close
             </SecondaryButton>
-            <SecondaryButton
-              type="button"
-              disabled={busy}
-              onClick={onStartReject}
-            >
-              Reject
-            </SecondaryButton>
-            <PrimaryButton type="button" disabled={busy} onClick={onApprove}>
-              {busy ? "Working…" : "Approve"}
-            </PrimaryButton>
+            {readOnly ? null : (
+              <>
+                <SecondaryButton
+                  type="button"
+                  disabled={busy}
+                  onClick={onStartReject}
+                >
+                  Reject
+                </SecondaryButton>
+                <PrimaryButton type="button" disabled={busy} onClick={onApprove}>
+                  {busy ? "Working…" : "Approve"}
+                </PrimaryButton>
+              </>
+            )}
           </div>
-          {rejecting ? (
+          {!readOnly && rejecting ? (
             <div className="flex flex-wrap items-center gap-2">
               <input
                 value={note}

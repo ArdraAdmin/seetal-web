@@ -114,7 +114,10 @@ export function ApprovalsBoard({
         }
       />
 
-      <StoreRequestQueue environment={companyId ? "shmp" : undefined} />
+      <StoreRequestQueue
+        environment={companyId ? "shmp" : undefined}
+        showHistory
+      />
       <StoreDocumentRequestQueue environment={companyId ? "shmp" : undefined} />
 
       {loading ? (
