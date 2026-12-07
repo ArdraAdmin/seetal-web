@@ -189,6 +189,10 @@ export const SELLING_MODULE_FIELDS: Record<string, ModuleField[]> = {
     { id: "visa", label: "Visa" },
     { id: "insurance", label: "Insurance and contract" },
   ],
+  approvals: [
+    { id: "approve-stores", label: "Approve stores" },
+    { id: "approve-orders", label: "Approve orders" },
+  ],
 };
 
 export const SHMP_MODULE_FIELDS: Record<string, ModuleField[]> = {

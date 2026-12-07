@@ -23,7 +23,7 @@ export type OrderScope =
 
 export type ShmpGrantMap = {
   dashboard?: { fields: Record<string, boolean> };
-  approvals?: { read: boolean; approve: boolean };
+  approvals?: { read: boolean; approveStores: boolean; approveOrders: boolean };
   hr?: {
     actions: Crud;
     fields: Record<string, boolean>;
@@ -403,6 +403,8 @@ export function shmpActionOn(
         actions?: Crud;
         read?: boolean;
         approve?: boolean;
+        approveStores?: boolean;
+        approveOrders?: boolean;
         edit?: boolean;
         block?: boolean;
         uploadImages?: boolean;
@@ -423,7 +425,15 @@ export function shmpActionOn(
   if (action.startsWith("fines.")) return crudOn(grant.fines, action.slice(6));
   if (action.startsWith("attendance.")) return crudOn(grant.attendance, action.slice(11));
   if (moduleId === "approvals" && action === "read") return grant.read === true;
-  if (moduleId === "approvals" && action === "approve") return grant.approve === true;
+  if (moduleId === "approvals" && action === "approve-stores") {
+    return approvalKindOn(grant, "stores");
+  }
+  if (moduleId === "approvals" && action === "approve-orders") {
+    return approvalKindOn(grant, "orders");
+  }
+  if (moduleId === "approvals" && action === "approve") {
+    return approvalKindOn(grant, "stores") || approvalKindOn(grant, "orders");
+  }
   if (moduleId === "payroll" && action === "edit") return grant.edit === true;
   if (moduleId === "payroll" && action === "read") return true;
   if (moduleId === "orders" && action === "edit") return grant.edit === true;
@@ -527,7 +537,9 @@ function allScope(): IdScope {
 export function grantWhenEnabled(moduleId: string): ShmpGrantMap[keyof ShmpGrantMap] {
   const fields = allFields(moduleId, true);
   if (moduleId === "dashboard") return { fields };
-  if (moduleId === "approvals") return { read: true, approve: false };
+  if (moduleId === "approvals") {
+    return { read: true, approveStores: false, approveOrders: false };
+  }
   if (moduleId === "hr") {
     return { actions: crud(true, false), fields, users: allScope(), updateShift: false };
   }
@@ -578,7 +590,9 @@ function legacyGrant(moduleId: string, access: ShmpAccessLike) {
   }
   const full = crud(true, true);
   if (moduleId === "dashboard") return { fields };
-  if (moduleId === "approvals") return { read: true, approve: true };
+  if (moduleId === "approvals") {
+    return { read: true, approveStores: true, approveOrders: true };
+  }
   if (moduleId === "hr") {
     return { actions: full, fields, users: allScope(), updateShift: true };
   }
@@ -730,12 +744,23 @@ function withRmGrant(
   };
 }
 
+function withApprovalGrant(permissions: ShmpPermissions): ShmpPermissions {
+  const approvals = permissions.shmp.approvals;
+  if (!approvals) return permissions;
+  return {
+    ...permissions,
+    shmp: { ...permissions.shmp, approvals: cleanApprovalGrant(approvals) },
+  };
+}
+
 export function permissionsForEditor(access: ShmpAccessLike | null | undefined): ShmpPermissions {
   if (access?.explicit && access.permissions?.version === 1 && access.permissions.shmp) {
-    return withShiftAndDeviceGrants(
-      withRmGrant(
-        access,
-        withMyCompanyGrant(access, withDriversGrant(access, withProductionUsers(access.permissions))),
+    return withApprovalGrant(
+      withShiftAndDeviceGrants(
+        withRmGrant(
+          access,
+          withMyCompanyGrant(access, withDriversGrant(access, withProductionUsers(access.permissions))),
+        ),
       ),
     );
   }
@@ -792,6 +817,26 @@ function cleanCrud(value: unknown, fallbackRead: boolean): Crud {
   };
 }
 
+function approvalKindOn(
+  grant: { approve?: boolean; approveStores?: boolean; approveOrders?: boolean },
+  kind: "stores" | "orders",
+) {
+  const key = kind === "stores" ? "approveStores" : "approveOrders";
+  if (grant[key] != null) return grant[key] === true;
+  return grant.approve === true;
+}
+
+function cleanApprovalGrant(value: unknown) {
+  const row = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const split = "approveStores" in row || "approveOrders" in row;
+  const legacy = row.approve === true;
+  return {
+    read: row.read === true,
+    approveStores: split ? row.approveStores === true : legacy,
+    approveOrders: split ? row.approveOrders === true : legacy,
+  };
+}
+
 export function sanitizeShmpPermissions(
   input: unknown,
 ): { ok: true; permissions: ShmpPermissions } | { ok: false; error: string } {
@@ -802,8 +847,7 @@ export function sanitizeShmpPermissions(
   const shmp: ShmpGrantMap = {};
   if (source.dashboard) shmp.dashboard = { fields: cleanFields("dashboard", (source.dashboard as { fields?: unknown }).fields) };
   if (source.approvals) {
-    const row = source.approvals as { read?: unknown; approve?: unknown };
-    shmp.approvals = { read: row.read === true, approve: row.approve === true };
+    shmp.approvals = cleanApprovalGrant(source.approvals);
   }
   if (source.hr) {
     const row = source.hr as {

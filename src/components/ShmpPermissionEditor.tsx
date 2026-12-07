@@ -485,11 +485,20 @@ function ModuleDetail({
   if (id === "dashboard" && "fields" in grant) {
     return <FieldToggles fields={SHMP_DASHBOARD_FIELDS} value={grant.fields} onChange={(fields) => onChange({ fields })} />;
   }
-  if (id === "approvals" && "approve" in grant) {
+  if (id === "approvals" && "approveStores" in grant && "approveOrders" in grant) {
     return (
       <div>
         <ToggleRow on={grant.read} label="Read access" onClick={() => onChange({ ...grant, read: !grant.read })} />
-        <ToggleRow on={grant.approve} label="Approval rights" onClick={() => onChange({ ...grant, approve: !grant.approve })} />
+        <ToggleRow
+          on={grant.approveStores}
+          label="Approve stores"
+          onClick={() => onChange({ ...grant, approveStores: !grant.approveStores })}
+        />
+        <ToggleRow
+          on={grant.approveOrders}
+          label="Approve orders"
+          onClick={() => onChange({ ...grant, approveOrders: !grant.approveOrders })}
+        />
       </div>
     );
   }

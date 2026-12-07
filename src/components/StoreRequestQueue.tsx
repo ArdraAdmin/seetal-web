@@ -8,7 +8,7 @@ import {
   type StoreRequestRow,
 } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
-import { salesCanReviewApprovals } from "@/lib/sales-extra-modules";
+import { userCanApprove } from "@/lib/approval-access";
 import { StoreRequestDetailDialog } from "@/components/StoreRequestDetailDialog";
 import { useToast } from "@/components/Toast";
 import { formatOrderPlacedLabel } from "@/lib/warehouse";
@@ -38,8 +38,11 @@ export function StoreRequestQueue({
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [note, setNote] = useState("");
 
+  const portal = environment === "shmp" ? "shmp" : "selling";
+  const canReview = userCanApprove(user, "stores", portal);
+
   const load = useCallback(async () => {
-    if (!user?.id || !salesCanReviewApprovals(user)) {
+    if (!user?.id || !canReview) {
       setRows([]);
       setHistory([]);
       setLoading(false);
@@ -63,13 +66,13 @@ export function StoreRequestQueue({
       setLoading(false);
       setHistoryLoading(false);
     }
-  }, [environment, showHistory, user]);
+  }, [canReview, environment, showHistory, user]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  if (!salesCanReviewApprovals(user)) return null;
+  if (!canReview) return null;
   const pendingVisible = loading || rows.length > 0;
   const historyVisible = showHistory;
   if (!pendingVisible && !historyVisible) return null;

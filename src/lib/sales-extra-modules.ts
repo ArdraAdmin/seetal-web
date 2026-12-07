@@ -41,7 +41,7 @@ const MODULE_FIELDS: Record<string, string[]> = {
   ],
   inventory: ["selling-price", "quantity"],
   hr: ["salary", "passport", "eid", "visa", "insurance"],
-  approvals: ["approve"],
+  approvals: ["approve-stores", "approve-orders", "approve"],
 };
 
 const FIELD_NONE = "__none__";
@@ -96,7 +96,15 @@ export function salesFieldOn(
   const ids = sanitizeSalesExtraModules(modules);
   if (!salesModuleIds(ids).includes(moduleId)) return false;
   const selected = selectedFieldIds(ids, moduleId);
-  return selected === null || selected.includes(fieldId);
+  if (selected === null) return true;
+  if (
+    moduleId === "approvals" &&
+    (fieldId === "approve-stores" || fieldId === "approve-orders") &&
+    selected.includes("approve")
+  ) {
+    return true;
+  }
+  return selected.includes(fieldId);
 }
 
 export function salesCanReadApprovals(
@@ -107,13 +115,16 @@ export function salesCanReadApprovals(
   return user.role === "Sales" && salesHasExtraModule(user, "approvals");
 }
 
-/** Admins, and sales users whose Approvals module includes approval rights. */
+/** Admins, and sales users who can approve stores or orders. */
 export function salesCanReviewApprovals(
   user: { role?: string; extraModules?: readonly string[] | null } | null | undefined,
 ) {
   if (!salesCanReadApprovals(user)) return false;
   if (user?.role === "Admin") return true;
-  return salesFieldOn(user?.extraModules, "approvals", "approve");
+  return (
+    salesFieldOn(user?.extraModules, "approvals", "approve-stores") ||
+    salesFieldOn(user?.extraModules, "approvals", "approve-orders")
+  );
 }
 
 export function salesExtraModuleHref(moduleId: string) {

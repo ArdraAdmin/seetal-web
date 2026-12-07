@@ -42,10 +42,14 @@ function Switch({
 }
 
 function fieldsFor(moduleId: string): ModuleField[] {
-  if (moduleId === "approvals") {
-    return [{ id: "approve", label: "Can approve" }];
-  }
   return moduleFields("stl", moduleId);
+}
+
+function fieldChecked(modules: string[], moduleId: string, fieldId: string) {
+  const selected = selectedFieldIds(modules, moduleId);
+  if (selected === null) return true;
+  if (moduleId === "approvals" && selected.includes("approve")) return true;
+  return selected.includes(fieldId);
 }
 
 export function SalesExtraModulesEditor({
@@ -68,7 +72,10 @@ export function SalesExtraModulesEditor({
   function toggleField(moduleId: string, fieldId: string) {
     const known = fieldsFor(moduleId).map((field) => field.id);
     const selected = selectedFieldIds(modules, moduleId);
-    const currentIds = selected === null ? known : selected;
+    const currentIds =
+      selected === null || (moduleId === "approvals" && selected.includes("approve"))
+        ? known
+        : selected;
     const nextIds = currentIds.includes(fieldId)
       ? currentIds.filter((id) => id !== fieldId)
       : [...currentIds, fieldId];
@@ -85,7 +92,6 @@ export function SalesExtraModulesEditor({
       {SALES_EXTRA_MODULES.map((item) => {
         const on = moduleIdsOnly(modules).includes(item.id);
         const fields = fieldsFor(item.id);
-        const selected = selectedFieldIds(modules, item.id);
         let lastGroup = "";
         return (
           <li key={item.id} className="py-2.5">
@@ -100,7 +106,7 @@ export function SalesExtraModulesEditor({
             {on && fields.length > 0 ? (
               <ul className="mt-2 space-y-1 rounded-lg bg-[#f7f5f0] px-3 py-2">
                 {fields.map((field) => {
-                  const checked = selected === null || selected.includes(field.id);
+                  const checked = fieldChecked(modules, item.id, field.id);
                   const showGroup = Boolean(field.group) && field.group !== lastGroup;
                   if (field.group) lastGroup = field.group;
                   return (

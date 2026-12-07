@@ -36,6 +36,7 @@ import { SidebarCountBadge } from "./SidebarCountBadge";
 import { useAuth } from "./AuthProvider";
 import { usePendingTaskCount } from "./usePendingTaskCount";
 import { getApprovalQueue } from "@/lib/api";
+import { userCanApprove } from "@/lib/approval-access";
 import {
   APPROVALS_CHANGED_EVENT,
   pendingApprovalCount,
@@ -398,8 +399,10 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const showSettings =
     !user?.customAccess || sellingModuleVisible(user.customAccess, "settings");
 
+  const countOrderApprovals = userCanApprove(user, "orders", "selling");
+
   useEffect(() => {
-    if (!showApprovals) {
+    if (!showApprovals || !countOrderApprovals) {
       setPendingApprovals(0);
       return;
     }
@@ -440,7 +443,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       window.removeEventListener("focus", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [showApprovals]);
+  }, [countOrderApprovals, showApprovals]);
 
   function onSettingsNavClick() {
     if (isTrackingAdmin(user)) {

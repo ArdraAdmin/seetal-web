@@ -34,8 +34,14 @@ describe("sales extra modules", () => {
 
   it("treats a module with no sub-section list as fully on", () => {
     assert.equal(salesHasExtraModule({ extraModules: ["approvals"] }, "approvals"), true);
-    assert.equal(salesFieldOn(["approvals"], "approvals", "approve"), true);
-    assert.equal(salesFieldOn(["approvals", "approvals:__none__"], "approvals", "approve"), false);
+    assert.equal(salesFieldOn(["approvals"], "approvals", "approve-stores"), true);
+    assert.equal(salesFieldOn(["approvals"], "approvals", "approve-orders"), true);
+    assert.equal(salesFieldOn(["approvals", "approvals:approve"], "approvals", "approve-orders"), true);
+    assert.equal(
+      salesFieldOn(["approvals", "approvals:approve-stores"], "approvals", "approve-orders"),
+      false,
+    );
+    assert.equal(salesFieldOn(["approvals", "approvals:__none__"], "approvals", "approve-stores"), false);
     assert.equal(salesCanReviewApprovals({ role: "Admin" }), true);
     assert.equal(
       salesCanReviewApprovals({ role: "Sales", extraModules: ["approvals"] }),

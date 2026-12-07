@@ -117,7 +117,8 @@ describe("SHMP permission grants", () => {
     const attendance = grantWhenEnabled("attendance");
     assert.equal("devices" in attendance && attendance.devices, false);
     const approvals = grantWhenEnabled("approvals");
-    assert.equal("approve" in approvals && approvals.approve, false);
+    assert.equal("approveStores" in approvals && approvals.approveStores, false);
+    assert.equal("approveOrders" in approvals && approvals.approveOrders, false);
     assert.equal("read" in approvals && approvals.read, true);
   });
 

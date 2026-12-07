@@ -8,7 +8,7 @@ import {
   type StoreDocumentRequestRow,
 } from "@/lib/api";
 import { useAuth } from "@/components/AuthProvider";
-import { salesCanReviewApprovals } from "@/lib/sales-extra-modules";
+import { userCanApprove } from "@/lib/approval-access";
 import { useToast } from "@/components/Toast";
 import { Card, PrimaryButton, SecondaryButton } from "@/components/ui";
 import { formatTradeLicenseDate } from "@/lib/store-documents";
@@ -45,8 +45,11 @@ export function StoreDocumentRequestQueue({
   const [rejecting, setRejecting] = useState<string | null>(null);
   const [note, setNote] = useState("");
 
+  const portal = environment === "shmp" ? "shmp" : "selling";
+  const canReview = userCanApprove(user, "stores", portal);
+
   const load = useCallback(async () => {
-    if (!user?.id || !salesCanReviewApprovals(user)) {
+    if (!user?.id || !canReview) {
       setRows([]);
       setLoading(false);
       return;
@@ -60,13 +63,13 @@ export function StoreDocumentRequestQueue({
     } finally {
       setLoading(false);
     }
-  }, [environment, user]);
+  }, [canReview, environment, user]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  if (!salesCanReviewApprovals(user)) return null;
+  if (!canReview) return null;
   if (!loading && rows.length === 0) return null;
 
   async function onApprove(row: StoreDocumentRequestRow) {

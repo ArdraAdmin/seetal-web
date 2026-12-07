@@ -11,8 +11,7 @@ import { StoreDocumentRequestQueue } from "@/components/StoreDocumentRequestQueu
 import { StoreRequestQueue } from "@/components/StoreRequestQueue";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
-import { shmpActionOn } from "@/lib/shmp-permissions";
-import { salesCanReviewApprovals } from "@/lib/sales-extra-modules";
+import { userCanApprove } from "@/lib/approval-access";
 import {
   Card,
   EmptyState,
@@ -32,18 +31,25 @@ export function ApprovalsBoard({
 }) {
   const { toast } = useToast();
   const { user } = useAuth();
-  const canDecide =
-    user?.role === "Sales"
-      ? salesCanReviewApprovals(user)
-      : !companyId || shmpActionOn(user?.customAccess, "approvals", "approve");
+  const portal = companyId ? "shmp" : "selling";
+  const showStores = userCanApprove(user, "stores", portal);
+  const showOrders = userCanApprove(user, "orders", portal);
   const [orders, setOrders] = useState<ApprovalOrder[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<ApprovalOrder | null>(null);
   const [rejectNote, setRejectNote] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const load = useCallback(async () => {
+    if (!showOrders) {
+      setOrders([]);
+      setLoading(false);
+      setError(null);
+      notifyApprovalsChanged(0);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -58,7 +64,7 @@ export function ApprovalsBoard({
     } finally {
       setLoading(false);
     }
-  }, [companyId]);
+  }, [companyId, showOrders]);
 
   useEffect(() => {
     void load();
@@ -106,20 +112,42 @@ export function ApprovalsBoard({
     <div>
       <PageHeader
         title="Approvals"
-        subtitle="Order changes, new stores, and store document updates from salesmen wait here for review."
+        subtitle="Orders and stores are reviewed separately. You only see the requests you are allowed to approve."
         actions={
-          <SecondaryButton type="button" disabled={loading} onClick={() => void load()}>
+          <SecondaryButton
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              setRefreshKey((key) => key + 1);
+              void load();
+            }}
+          >
             Refresh
           </SecondaryButton>
         }
       />
 
-      <StoreRequestQueue
-        environment={companyId ? "shmp" : undefined}
-        showHistory
-      />
-      <StoreDocumentRequestQueue environment={companyId ? "shmp" : undefined} />
+      {showStores ? (
+        <section className="mb-8">
+          <h2 className="text-lg font-semibold text-ink">Stores</h2>
+          <p className="mt-1 mb-4 text-sm text-slate-500">
+            New stores and document updates submitted by salesmen.
+          </p>
+          <StoreRequestQueue
+            key={`stores-${refreshKey}`}
+            environment={companyId ? "shmp" : undefined}
+            showHistory
+          />
+          <StoreDocumentRequestQueue
+            key={`documents-${refreshKey}`}
+            environment={companyId ? "shmp" : undefined}
+          />
+        </section>
+      ) : null}
 
+      {showOrders ? (
+      <section>
+      <h2 className="mb-4 text-lg font-semibold text-ink">Orders</h2>
       {loading ? (
         <LoadingState label="Loading approvals…" />
       ) : error ? (
@@ -149,7 +177,7 @@ export function ApprovalsBoard({
                   >
                     View
                   </Link>
-                  {status === "pending" && canDecide ? (
+                  {status === "pending" && showOrders ? (
                     <>
                       <SecondaryButton
                         type="button"
@@ -207,6 +235,12 @@ export function ApprovalsBoard({
           })}
         </div>
       )}
+      </section>
+      ) : null}
+
+      {!showStores && !showOrders ? (
+        <EmptyState title="No approval types are enabled for this account" />
+      ) : null}
     </div>
   );
 }

@@ -7,7 +7,9 @@ import { decideApproval, getApprovalQueue } from "@/lib/api";
 import { apiMessage, notifyApprovalsChanged } from "@/lib/approval";
 import type { ApprovalOrder } from "@/lib/types";
 import { ApprovalDetails } from "@/components/ApprovalViews";
+import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/components/Toast";
+import { userCanApprove } from "@/lib/approval-access";
 import {
   Card,
   ErrorState,
@@ -26,6 +28,12 @@ export function ApprovalOrderDetail({
 }) {
   const router = useRouter();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const canDecide = userCanApprove(
+    user,
+    "orders",
+    backHref.includes("/shmp") ? "shmp" : "selling",
+  );
   const [order, setOrder] = useState<ApprovalOrder | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -117,7 +125,7 @@ export function ApprovalOrderDetail({
       ) : (
         <>
           <ApprovalDetails order={order} />
-          {pending ? (
+          {pending && canDecide ? (
             <div className="mt-5 flex flex-wrap gap-2">
               <SecondaryButton
                 type="button"

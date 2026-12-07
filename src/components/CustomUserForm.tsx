@@ -313,7 +313,7 @@ export function CustomUserForm({
               <p className="mt-1 text-sm text-slate-500">
                 {company === "shmp"
                   ? "Each switch only opens that module. Actions, people, items, and fields underneath stay independent."
-                  : "Turn a module on to show it in their menu. KPI dashboard, inventory, and HR can be limited to specific fields. Drivers and vehicles can be limited to specific records."}
+                  : "Turn a module on to show it in their menu. KPI dashboard, inventory, HR, and approvals can be limited. Drivers and vehicles can be limited to specific records."}
               </p>
               {company === "shmp" ? (
                 <ShmpPermissionEditor
