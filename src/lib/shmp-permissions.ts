@@ -47,6 +47,8 @@ export type ShmpGrantMap = {
     salesmen: IdScope;
   };
   inventory?: { actions: Crud; fields: Record<string, boolean>; items: IdScope };
+  /** Separate from Inventory. Controls the My Products catalogue only. */
+  "my-products"?: { actions: Crud; items: IdScope };
   categories?: { actions: Crud; categories: IdScope };
   catalog?: { actions: Crud; items: IdScope; uploadImages: boolean };
   production?: {
@@ -292,6 +294,7 @@ export const SHMP_GRANULAR_MODULES = [
   "attendance",
   "stores",
   "inventory",
+  "my-products",
   "categories",
   "catalog",
   "production",
@@ -343,6 +346,7 @@ export function shmpModuleAllowed(
     return listed(access, "hr") && legacyFieldOn(access, "hr", "salary");
   }
   if (moduleId === "categories") return listed(access, "inventory");
+  if (moduleId === "my-products") return listed(access, "inventory");
   return false;
 }
 
@@ -557,6 +561,7 @@ export function grantWhenEnabled(moduleId: string): ShmpGrantMap[keyof ShmpGrant
     return { actions: crud(true, false), fields, block: false, salesmen: allScope() };
   }
   if (moduleId === "inventory") return { actions: crud(true, false), fields, items: allScope() };
+  if (moduleId === "my-products") return { actions: crud(true, false), items: allScope() };
   if (moduleId === "categories") return { actions: crud(true, false), categories: allScope() };
   if (moduleId === "catalog") {
     return { actions: crud(true, false), items: allScope(), uploadImages: false };
@@ -610,6 +615,7 @@ function legacyGrant(moduleId: string, access: ShmpAccessLike) {
     return { actions: full, fields, block: true, salesmen: allScope() };
   }
   if (moduleId === "inventory") return { actions: full, fields, items: allScope() };
+  if (moduleId === "my-products") return { actions: full, items: allScope() };
   if (moduleId === "categories") return { actions: full, categories: allScope() };
   if (moduleId === "catalog") return { actions: full, items: allScope(), uploadImages: true };
   if (moduleId === "orders") {
@@ -909,6 +915,13 @@ export function sanitizeShmpPermissions(
       items: cleanScope(row.items),
     };
   }
+  if (source["my-products"]) {
+    const row = source["my-products"] as { actions?: unknown; items?: unknown };
+    shmp["my-products"] = {
+      actions: cleanCrud(row.actions, false),
+      items: cleanScope(row.items),
+    };
+  }
   if (source.categories) {
     const row = source.categories as { actions?: unknown; categories?: unknown };
     shmp.categories = {
@@ -1058,6 +1071,12 @@ export function sessionCustomAccess<T extends ShmpAccessLike>(access: T): T {
   if (shmp.attendance) next.attendance = { ...shmp.attendance, users: slimScope(shmp.attendance.users) };
   if (shmp.stores) next.stores = { ...shmp.stores, salesmen: slimScope(shmp.stores.salesmen) };
   if (shmp.inventory) next.inventory = { ...shmp.inventory, items: slimScope(shmp.inventory.items) };
+  if (shmp["my-products"]) {
+    next["my-products"] = {
+      actions: shmp["my-products"].actions,
+      items: slimScope(shmp["my-products"].items),
+    };
+  }
   if (shmp.categories) next.categories = { ...shmp.categories, categories: slimScope(shmp.categories.categories) };
   if (shmp.catalog) next.catalog = { ...shmp.catalog, items: slimScope(shmp.catalog.items) };
   if (shmp.production) {
@@ -1212,6 +1231,7 @@ export function shmpNavVisible(
     moduleId === "hr" ||
     moduleId === "stores" ||
     moduleId === "inventory" ||
+    moduleId === "my-products" ||
     moduleId === "categories" ||
     moduleId === "catalog" ||
     moduleId === "drivers-vehicles" ||

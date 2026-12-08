@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { useAuth } from "@/components/AuthProvider";
 import { getHrStaff } from "@/lib/stl-features-api";
 import {
@@ -8,6 +9,7 @@ import {
   shmpCategories,
   shmpEmployees,
   shmpInventory,
+  shmpMyProducts,
   shmpOrders,
   shmpStoreSalesmen,
   shmpStores,
@@ -291,6 +293,7 @@ export function ShmpPermissionEditor({
   const { user } = useAuth();
   const grants = permissions.shmp;
   const catalog = modulesForCompany("shmp");
+  const [open, setOpen] = useState<Record<string, boolean>>({});
 
   function setGrant<K extends keyof ShmpGrantMap>(id: K, grant: ShmpGrantMap[K]) {
     onChange(modules, { version: 1, shmp: { ...grants, [id]: grant } });
@@ -303,6 +306,7 @@ export function ShmpPermissionEditor({
     if (on) delete shmp[id as keyof ShmpGrantMap];
     else if ((SHMP_GRANULAR_MODULES as readonly string[]).includes(id)) {
       shmp[id as keyof ShmpGrantMap] = grantWhenEnabled(id) as never;
+      setOpen((current) => ({ ...current, [id]: true }));
     }
     onChange(nextModules, { version: 1, shmp });
   }
@@ -340,6 +344,14 @@ export function ShmpPermissionEditor({
     return (Array.isArray(rows) ? rows : []).map((row) => ({
       id: row._id,
       label: [row.itemName, row.itemRef].filter(Boolean).join(" · ") || "Item",
+    }));
+  }
+
+  async function loadMyProducts() {
+    const rows = await shmpMyProducts();
+    return (Array.isArray(rows) ? rows : []).map((row) => ({
+      id: row._id,
+      label: [row.itemName, row.itemRef].filter(Boolean).join(" · ") || "Product",
     }));
   }
 
@@ -411,13 +423,29 @@ export function ShmpPermissionEditor({
       {catalog.map((item) => {
         const on = modules.includes(item.id);
         const granular = (SHMP_GRANULAR_MODULES as readonly string[]).includes(item.id);
+        const expanded = open[item.id] === true;
         return (
           <li key={item.id} className="py-3">
             <div className="flex items-center justify-between gap-4">
-              <span className="text-sm font-medium text-ink">{item.label}</span>
+              {on && granular ? (
+                <button
+                  type="button"
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                  aria-expanded={expanded}
+                  onClick={() => setOpen((current) => ({ ...current, [item.id]: !expanded }))}
+                >
+                  <ChevronRight
+                    className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${expanded ? "rotate-90" : ""}`}
+                    aria-hidden
+                  />
+                  <span className="text-sm font-medium text-ink">{item.label}</span>
+                </button>
+              ) : (
+                <span className="flex-1 pl-6 text-sm font-medium text-ink">{item.label}</span>
+              )}
               <Switch on={on} label={item.label} onClick={() => toggleModule(item.id)} />
             </div>
-            {on && granular ? (
+            {on && granular && expanded ? (
               <div className="mt-3 space-y-3 rounded-lg bg-[#f7f5f0] px-3 py-3">
                 <ModuleDetail
                   id={item.id}
@@ -426,6 +454,7 @@ export function ShmpPermissionEditor({
                   loadPeople={loadPeople}
                   loadSalesmen={loadSalesmen}
                   loadItems={loadItems}
+                  loadMyProducts={loadMyProducts}
                   loadCategories={loadCategories}
                   loadOrders={loadOrders}
                   loadStores={loadStores}
@@ -450,6 +479,7 @@ function ModuleDetail({
   loadPeople,
   loadSalesmen,
   loadItems,
+  loadMyProducts,
   loadCategories,
   loadOrders,
   loadStores,
@@ -464,6 +494,7 @@ function ModuleDetail({
   loadPeople: () => Promise<Option[]>;
   loadSalesmen: () => Promise<Option[]>;
   loadItems: () => Promise<Option[]>;
+  loadMyProducts: () => Promise<Option[]>;
   loadCategories: () => Promise<Option[]>;
   loadOrders: () => Promise<Option[]>;
   loadStores: () => Promise<Option[]>;
@@ -557,6 +588,21 @@ function ModuleDetail({
         <ToggleRow on={grant.block} label="Can block a store" onClick={() => onChange({ ...grant, block: !grant.block })} />
         <IdScopeEditor title="Salesmen they can see" scope={grant.salesmen} onChange={(salesmen) => onChange({ ...grant, salesmen })} loadOptions={loadSalesmen} />
         <FieldToggles fields={SHMP_STORE_FIELDS} value={grant.fields} onChange={(fields) => onChange({ ...grant, fields })} />
+      </div>
+    );
+  }
+  if (id === "my-products" && "items" in grant && "actions" in grant && !("fields" in grant)) {
+    return (
+      <div className="space-y-3">
+        <CrudToggles value={grant.actions} onChange={(actions) => onChange({ ...grant, actions })} />
+        <IdScopeEditor
+          title="Products they can see"
+          allLabel="All products"
+          selectedLabel="Selected products"
+          scope={grant.items}
+          onChange={(items) => onChange({ ...grant, items })}
+          loadOptions={loadMyProducts}
+        />
       </div>
     );
   }

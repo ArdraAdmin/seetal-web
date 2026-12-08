@@ -23,6 +23,7 @@ import {
   sideModuleCount,
   userMatchesSide,
   validateCustomUserInput,
+  withLegacyMyProductsModule,
 } from "./custom-users.ts";
 
 const access = sanitizeCustomAccess({
@@ -86,6 +87,29 @@ describe("custom user access", () => {
     assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/categories"), true);
     assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/my-products"), true);
     assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/my-products/abc"), true);
+    const kept = withLegacyMyProductsModule(withInventory.access.modules, false);
+    assert.equal(kept.shmp?.includes("my-products"), true);
+    const explicitInventory = {
+      companies: ["shmp" as const],
+      modules: { shmp: ["inventory"] },
+      explicit: true,
+      permissions: {
+        version: 1 as const,
+        shmp: {
+          inventory: {
+            actions: { create: false, read: true, update: true, delete: false },
+            fields: {},
+            items: { mode: "all" as const },
+          },
+        },
+      },
+    };
+    assert.equal(canCustomUserAccessPath(explicitInventory, "/shmp/my-products"), false);
+    assert.equal(canCustomUserAccessPath(explicitInventory, "/shmp/inventory"), true);
+    assert.equal(
+      withLegacyMyProductsModule(explicitInventory.modules, true).shmp?.includes("my-products"),
+      false,
+    );
     assert.equal(canCustomUserAccessPath(withInventory.access, "/shmp/catalog"), false);
     assert.equal(canCustomUserAccessPath(access.access, "/shmp/hr"), false);
     const withDashboard = sanitizeCustomAccess({

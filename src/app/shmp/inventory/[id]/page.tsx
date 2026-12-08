@@ -24,6 +24,7 @@ import type { CategoryGroup } from "@/lib/categories";
 import { shmpCategoryGroups } from "@/lib/shmp-category-groups";
 import { useAuth } from "@/components/AuthProvider";
 import { portalFieldVisible } from "@/lib/custom-users";
+import { shmpActionOn } from "@/lib/shmp-permissions";
 import { salesMoney } from "@/lib/sales";
 import {
   baseItemCodeOf,
@@ -105,6 +106,9 @@ function InventoryItemDetail() {
   const { user } = useAuth();
   const showPrice = portalFieldVisible(user?.customAccess, "shmp", "inventory", "selling-price");
   const showQty = portalFieldVisible(user?.customAccess, "shmp", "inventory", "quantity");
+  const accessModule = mine ? "my-products" : "inventory";
+  const canUpdate = shmpActionOn(user?.customAccess, accessModule, "update");
+  const canDelete = shmpActionOn(user?.customAccess, accessModule, "delete");
   const id = String(params?.id || "");
 
   const [product, setProduct] = useState<ShmpInventoryProduct | null>(null);
@@ -116,7 +120,7 @@ function InventoryItemDetail() {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadingCompanies, setLoadingCompanies] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState(searchParams.get("edit") === "1");
+  const [editing, setEditing] = useState(searchParams.get("edit") === "1" && canUpdate);
   const [editForm, setEditForm] = useState<ProductFormState | null>(null);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -128,7 +132,7 @@ function InventoryItemDetail() {
     try {
       const [data, maps] = await Promise.all([
         (mine ? shmpMyProduct : shmpInventoryProduct)(id),
-        shmpPackagingMaps(id),
+        shmpPackagingMaps(id).catch(() => [] as PackagingProductMap[]),
       ]);
       setProduct(data);
       setPackagingMaps(maps);
@@ -241,17 +245,21 @@ function InventoryItemDetail() {
             </Link>
             {product && !editing ? (
               <>
-                <SecondaryButton type="button" onClick={startEdit}>
-                  Edit
-                </SecondaryButton>
-                <SecondaryButton
-                  type="button"
-                  className="border-red-200 text-red-700"
-                  disabled={deleting}
-                  onClick={() => void onDelete()}
-                >
-                  {deleting ? "Deleting…" : "Delete"}
-                </SecondaryButton>
+                {canUpdate ? (
+                  <SecondaryButton type="button" onClick={startEdit}>
+                    Edit
+                  </SecondaryButton>
+                ) : null}
+                {canDelete ? (
+                  <SecondaryButton
+                    type="button"
+                    className="border-red-200 text-red-700"
+                    disabled={deleting}
+                    onClick={() => void onDelete()}
+                  >
+                    {deleting ? "Deleting…" : "Delete"}
+                  </SecondaryButton>
+                ) : null}
               </>
             ) : null}
           </div>
@@ -264,7 +272,7 @@ function InventoryItemDetail() {
         <ErrorState message={error} onRetry={() => void load()} />
       ) : !product ? (
         <ErrorState message="Product not found" />
-      ) : editing && editForm ? (
+      ) : editing && editForm && canUpdate ? (
         <Card>
           <form onSubmit={onSave} className="space-y-4">
             <ProductImageField

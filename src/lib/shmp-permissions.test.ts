@@ -506,4 +506,55 @@ describe("SHMP permission grants", () => {
     assert.equal(permissionsForEditor(older).shmp.hr?.updateShift, true);
     assert.equal(permissionsForEditor(older).shmp.attendance?.devices, true);
   });
+
+  it("keeps My Products separate from inventory", () => {
+    assert.equal(shmpModuleAllowed(legacy, "my-products"), true);
+    assert.equal(shmpActionOn(legacy, "my-products", "delete"), true);
+    const fresh = grantWhenEnabled("my-products");
+    assert.equal("actions" in fresh && fresh.actions.read, true);
+    assert.equal("actions" in fresh && fresh.actions.create, false);
+    const saved = sanitizeShmpPermissions({
+      version: 1,
+      shmp: {
+        "my-products": {
+          actions: { read: true, update: true, create: false, delete: false },
+          items: { mode: "selected", ids: ["mine-1", "mine-1"] },
+        },
+      },
+    });
+    assert.equal(saved.ok, true);
+    if (!saved.ok) return;
+    const access = {
+      companies: ["shmp"],
+      modules: { shmp: ["inventory", "my-products"] },
+      explicit: true,
+      permissions: saved.permissions,
+    };
+    assert.equal(shmpActionOn(access, "my-products", "read"), true);
+    assert.equal(shmpActionOn(access, "my-products", "update"), true);
+    assert.equal(shmpActionOn(access, "my-products", "delete"), false);
+    assert.equal(shmpRecordAllowed(access, "my-products", "items", "mine-1"), true);
+    assert.equal(shmpRecordAllowed(access, "my-products", "items", "other"), false);
+    const inventoryOnly = {
+      companies: ["shmp"],
+      modules: { shmp: ["inventory"] },
+      explicit: true,
+      permissions: {
+        version: 1 as const,
+        shmp: {
+          inventory: {
+            actions: { create: false, read: true, update: true, delete: false },
+            fields: {},
+            items: { mode: "all" as const },
+          },
+        },
+      },
+    };
+    assert.equal(shmpModuleAllowed(inventoryOnly, "my-products"), false);
+    const cookie = sessionCustomAccess(access);
+    assert.deepEqual(cookie.permissions?.shmp["my-products"]?.items, {
+      mode: "selected",
+      ids: [],
+    });
+  });
 });

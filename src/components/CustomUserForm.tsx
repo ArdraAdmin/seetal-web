@@ -19,6 +19,7 @@ import {
   sellingFleetForEditor,
   sellingMyCompanyForEditor,
   withFieldSelection,
+  withLegacyMyProductsModule,
   type CustomCompanyKey,
   type CustomModuleMap,
   type CustomUserRecord,
@@ -81,7 +82,9 @@ export function CustomUserForm({
   const [email, setEmail] = useState(user?.email || "");
   const [password, setPassword] = useState("");
   const [companies, setCompanies] = useState<CustomCompanyKey[]>(user?.companies || []);
-  const [modules, setModules] = useState<CustomModuleMap>(user?.modules || {});
+  const [modules, setModules] = useState<CustomModuleMap>(() =>
+    user ? withLegacyMyProductsModule(user.modules, user.explicit) : {},
+  );
   const [permissions, setPermissions] = useState<ShmpPermissions>(() =>
     permissionsForEditor(user),
   );

@@ -95,8 +95,8 @@ export const SHMP_MODULES: PortalModule[] = [
     id: "inventory",
     label: "Inventory",
     href: "/shmp/inventory",
-    match: ["/shmp/inventory", "/shmp/my-products"],
   },
+  { id: "my-products", label: "My Products", href: "/shmp/my-products" },
   { id: "catalog", label: "Catalog", href: "/shmp/catalog" },
   { id: "production", label: "Production", href: "/shmp/production" },
   { id: "rm", label: "RM Store", href: "/shmp/rm" },
@@ -324,6 +324,22 @@ export function isCustomCompanyKey(value: string): value is CustomCompanyKey {
 
 export function modulesForCompany(company: CustomCompanyKey): PortalModule[] {
   return company === "shmp" ? SHMP_MODULES : SELLING_MODULES;
+}
+
+/**
+ * Accounts saved before My Products was its own module still reach that
+ * catalogue through Inventory. Keep the switch on until an admin saves them.
+ */
+export function withLegacyMyProductsModule(
+  modules: CustomModuleMap,
+  explicit?: boolean,
+): CustomModuleMap {
+  const shmp = [...(modules.shmp || [])];
+  const ids = shmp.filter((id) => !id.includes(":"));
+  if (explicit || !ids.includes("inventory") || ids.includes("my-products")) return modules;
+  const index = shmp.indexOf("inventory");
+  shmp.splice(index < 0 ? shmp.length : index + 1, 0, "my-products");
+  return { ...modules, shmp };
 }
 
 export function normalizeEmail(value: string) {

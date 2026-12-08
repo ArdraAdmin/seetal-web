@@ -19,6 +19,7 @@ import type { CategoryGroup } from "@/lib/categories";
 import { shmpCategoryGroups } from "@/lib/shmp-category-groups";
 import { useAuth } from "@/components/AuthProvider";
 import { portalFieldVisible } from "@/lib/custom-users";
+import { shmpActionOn } from "@/lib/shmp-permissions";
 import { salesMoney } from "@/lib/sales";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import {
@@ -77,6 +78,10 @@ export function ShmpCatalogueScreen({
   const { user } = useAuth();
   const showPrice = portalFieldVisible(user?.customAccess, "shmp", "inventory", "selling-price");
   const showQty = portalFieldVisible(user?.customAccess, "shmp", "inventory", "quantity");
+  const accessModule = mine ? "my-products" : "inventory";
+  const canCreate = shmpActionOn(user?.customAccess, accessModule, "create");
+  const canUpdate = shmpActionOn(user?.customAccess, accessModule, "update");
+  const canDelete = shmpActionOn(user?.customAccess, accessModule, "delete");
   const [products, setProducts] = useState<ShmpInventoryProduct[]>([]);
   const [stores, setStores] = useState<ShmpStore[]>([]);
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
@@ -289,19 +294,21 @@ export function ShmpCatalogueScreen({
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            <SecondaryButton
-              type="button"
-              onClick={() => {
-                setAdding((open) => {
-                  setPendingImages([]);
-                  setPendingArtwork([]);
-                  if (!open) setAddForm(blankForm(shmpCompanyId));
-                  return !open;
-                });
-              }}
-            >
-              {adding ? "Close add" : "Add product"}
-            </SecondaryButton>
+            {canCreate ? (
+              <SecondaryButton
+                type="button"
+                onClick={() => {
+                  setAdding((open) => {
+                    setPendingImages([]);
+                    setPendingArtwork([]);
+                    if (!open) setAddForm(blankForm(shmpCompanyId));
+                    return !open;
+                  });
+                }}
+              >
+                {adding ? "Close add" : "Add product"}
+              </SecondaryButton>
+            ) : null}
             <SecondaryButton
               type="button"
               disabled={loading || !companiesLoaded}
@@ -459,20 +466,24 @@ export function ShmpCatalogueScreen({
                   >
                     View
                   </Link>
-                  <Link
-                    href={`${basePath}/${product._id}?edit=1`}
-                    className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
-                  >
-                    Edit
-                  </Link>
-                  <SecondaryButton
-                    type="button"
-                    className="border-red-200 text-red-700"
-                    disabled={deletingId === product._id}
-                    onClick={() => void onDelete(product)}
-                  >
-                    {deletingId === product._id ? "Deleting…" : "Delete"}
-                  </SecondaryButton>
+                  {canUpdate ? (
+                    <Link
+                      href={`${basePath}/${product._id}?edit=1`}
+                      className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
+                    >
+                      Edit
+                    </Link>
+                  ) : null}
+                  {canDelete ? (
+                    <SecondaryButton
+                      type="button"
+                      className="border-red-200 text-red-700"
+                      disabled={deletingId === product._id}
+                      onClick={() => void onDelete(product)}
+                    >
+                      {deletingId === product._id ? "Deleting…" : "Delete"}
+                    </SecondaryButton>
+                  ) : null}
                 </div>
               </Card>
             );
