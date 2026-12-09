@@ -67,6 +67,7 @@ function readInQty(value: unknown) {
 export function inventoryFieldsFromRecord(record: Record<string, unknown>) {
   const unit = text(record.unit);
   const ratio = finiteNumber(record.ratio);
+  const cartonRatioValue = finiteNumber(record.cartonRatioValue);
   const sellingPrice = finiteNumber(record.sellingPrice);
   const barCode = text(record.barCode);
   const barcode = text(record.barcode);
@@ -76,6 +77,9 @@ export function inventoryFieldsFromRecord(record: Record<string, unknown>) {
   return {
     ...(unit ? { unit } : {}),
     ...(ratio !== undefined ? { ratio } : {}),
+    ...(cartonRatioValue !== undefined && cartonRatioValue > 0
+      ? { cartonRatioValue }
+      : {}),
     ...(sellingPrice !== undefined ? { sellingPrice } : {}),
     ...(barCode ? { barCode } : {}),
     ...(barcode ? { barcode } : {}),

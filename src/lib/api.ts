@@ -1386,6 +1386,7 @@ export interface CompanyProduct {
   imagePath?: string | string[];
   unit?: string;
   ratio?: number;
+  cartonRatioValue?: number;
   sellingPrice?: number;
   isDisplay?: boolean;
   barCode?: string;
@@ -1597,6 +1598,7 @@ export interface ExistingInventoryItem {
   itemRef: string;
   itemName?: string;
   ratio?: number;
+  cartonRatioValue?: number;
   amountInCartons?: number;
   amountInUnits?: number;
   sellingPrice?: number;
@@ -1622,12 +1624,17 @@ function asExistingInventoryItems(data: unknown): ExistingInventoryItem[] {
       itemRef,
       itemName: o.itemName ? String(o.itemName) : undefined,
       ratio: asNum(o.ratio),
+      cartonRatioValue: asNum(o.cartonRatioValue),
       amountInCartons: asNum(o.amountInCartons),
       amountInUnits: asNum(o.amountInUnits),
       sellingPrice: asNum(o.sellingPrice),
     });
   }
   return items;
+}
+
+export async function lookupSalesPacking(itemRefs: string[]) {
+  return lookupInventoryByItemRefs(itemRefs);
 }
 
 async function lookupInventoryByItemRefs(itemRefs: string[]) {
@@ -3280,12 +3287,21 @@ function resetCompanyInventoryMemory() {
 }
 
 function companyStubToProduct(row: CompanyProduct, companyId: string): Product {
+  const cartonRatio = Number(row.cartonRatioValue);
   return {
     _id: row._id,
     itemRef: row.itemRef,
     itemName: row.itemName,
     company: row.company || companyId,
     isDisplay: row.isDisplay,
+    unit: row.unit,
+    ratio: row.ratio,
+    cartonRatioValue:
+      Number.isFinite(cartonRatio) && cartonRatio > 0 ? cartonRatio : undefined,
+    sellingPrice: row.sellingPrice,
+    barCode: row.barCode,
+    barcode: row.barcode,
+    inQty: row.inQty,
   };
 }
 
@@ -3307,7 +3323,12 @@ async function enrichSalesProducts(products: Product[]) {
     return {
       ...product,
       itemName: product.itemName || detail.itemName,
-      ratio: detail.ratio,
+      unit: product.unit,
+      ratio: detail.ratio || product.ratio,
+      cartonRatioValue:
+        Number(detail.cartonRatioValue) > 0
+          ? Number(detail.cartonRatioValue)
+          : product.cartonRatioValue,
       sellingPrice: detail.sellingPrice,
       inQty: {
         amountInCartons: detail.amountInCartons,

@@ -7,6 +7,7 @@ import { Trash2 } from "lucide-react";
 import {
   fetchSalesStoreAccess,
   loadSundayDeliverySetting,
+  lookupSalesPacking,
   placeSalesOrder,
   placeSalesOrderPayload,
 } from "@/lib/api";
@@ -21,6 +22,7 @@ import {
   roundMoney,
   salesMoney,
   todayDateInput,
+  withPackingCartonRatio,
 } from "@/lib/sales";
 import type { SalesCartLine } from "@/lib/types";
 import { useAuth } from "@/components/AuthProvider";
@@ -79,7 +81,25 @@ export default function SalesCartPage() {
         return;
       }
       setLocationReady(true);
-      setLines(loadCart(storeId));
+      const saved = loadCart(storeId);
+      setLines(saved);
+      const refs = saved.map((line) => line.itemRef).filter(Boolean);
+      if (refs.length > 0) {
+        try {
+          const packing = await lookupSalesPacking(refs);
+          if (cancelled) return;
+          const next = withPackingCartonRatio(saved, packing);
+          const changed = next.some(
+            (line, index) => line.cartonRatioValue !== saved[index]?.cartonRatioValue,
+          );
+          if (changed) {
+            setLines(next);
+            saveCart(storeId, next);
+          }
+        } catch {
+          /* Keep the saved line if packing cannot be loaded. */
+        }
+      }
     })();
     return () => {
       cancelled = true;

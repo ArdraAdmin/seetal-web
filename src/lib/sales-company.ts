@@ -12,7 +12,7 @@ function normalizeCompanyName(value: unknown) {
 }
 
 const ACCESS_KEY = "stl_sales_company_access";
-const CATALOG_KEY = "stl_sales_product_catalog_v2";
+const CATALOG_KEY = "stl_sales_product_catalog_v3";
 const STORES_KEY = "stl_sales_downloaded_stores";
 const ALLOWED_IDS_KEY = "stl_sales_allowed_product_ids";
 

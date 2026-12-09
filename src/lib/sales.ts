@@ -79,6 +79,32 @@ export function productUnitStock(product: Product) {
   return Math.max(0, Number(value) || 0);
 }
 
+/** Copy the catalogue carton ratio onto cart lines that were saved with only pieces per carton. */
+export function withPackingCartonRatio<T extends { itemRef?: string; cartonRatioValue?: number }>(
+  lines: T[],
+  packing: { itemRef?: string; cartonRatioValue?: number }[],
+): T[] {
+  const byRef = new Map<string, number>();
+  for (const row of packing) {
+    const ref = String(row.itemRef || "")
+      .trim()
+      .replace(/^'+/, "")
+      .toLowerCase();
+    const carton = Number(row.cartonRatioValue);
+    if (!ref || !(carton > 0)) continue;
+    byRef.set(ref, carton);
+  }
+  return lines.map((line) => {
+    const ref = String(line.itemRef || "")
+      .trim()
+      .replace(/^'+/, "")
+      .toLowerCase();
+    const carton = byRef.get(ref);
+    if (!carton || line.cartonRatioValue === carton) return line;
+    return { ...line, cartonRatioValue: carton };
+  });
+}
+
 export function lineAggregate(
   line: Pick<SalesCartLine, "storeCost" | "quantityReq" | "unitReq" | "ratio" | "cartonRatioValue">,
 ) {

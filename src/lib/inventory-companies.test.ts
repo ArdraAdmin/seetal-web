@@ -40,19 +40,21 @@ describe("inventory company tabs", () => {
 });
 
 describe("inventoryFieldsFromRecord", () => {
-  it("keeps price, unit, and stock for the inventory row", () => {
+  it("keeps price, unit, stock, and carton ratio for the inventory row", () => {
     assert.deepEqual(
       inventoryFieldsFromRecord({
-        unit: "PCS",
-        ratio: 12,
-        sellingPrice: 6,
+        unit: "Sets",
+        ratio: 160,
+        cartonRatioValue: 16,
+        sellingPrice: 6.95,
         isDisplay: false,
         inQty: { amountInCartons: 1, amountInUnits: 4 },
       }),
       {
-        unit: "PCS",
-        ratio: 12,
-        sellingPrice: 6,
+        unit: "Sets",
+        ratio: 160,
+        cartonRatioValue: 16,
+        sellingPrice: 6.95,
         isDisplay: false,
         inQty: { amountInCartons: 1, amountInUnits: 4 },
       },

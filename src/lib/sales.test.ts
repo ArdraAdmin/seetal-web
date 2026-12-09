@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { compactMoney, readSalesCatalogPage, salesMoney } from "./sales.ts";
+import { compactMoney, readSalesCatalogPage, salesMoney, withPackingCartonRatio } from "./sales.ts";
 
 describe("readSalesCatalogPage", () => {
   it("treats a bare array as the whole catalogue", () => {
@@ -27,6 +27,16 @@ describe("readSalesCatalogPage", () => {
       readSalesCatalogPage({ products: [], hasMore: true }).done,
       true,
     );
+  });
+});
+
+describe("withPackingCartonRatio", () => {
+  it("prices a saved carton line by sets per carton", () => {
+    const [line] = withPackingCartonRatio(
+      [{ itemRef: "RJ93733", cartonRatioValue: undefined, ratio: 160 }],
+      [{ itemRef: "RJ93733", cartonRatioValue: 16 }],
+    );
+    assert.equal(line.cartonRatioValue, 16);
   });
 });
 
