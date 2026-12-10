@@ -8,6 +8,7 @@ import {
   shmpCreateStore,
   shmpDeleteStore,
   shmpSetStoreBlocked,
+  shmpStoreDocumentUrl,
   shmpStoreSalesmen,
   shmpStores,
   shmpUpdateStore,
@@ -321,6 +322,7 @@ function StoreFields({
   form,
   setField,
   setFile,
+  onViewDocument,
   setSalesPersonIds,
   setPrimarySalesPersonIds,
   salesPeople,
@@ -329,6 +331,7 @@ function StoreFields({
   form: StoreForm;
   setField: (key: keyof StoreForm, value: string) => void;
   setFile: (key: StoreFileKey, file: File | null) => void;
+  onViewDocument?: (kind: "trn" | "tradeLicense" | "eid") => void;
   setSalesPersonIds: (ids: string[]) => void;
   setPrimarySalesPersonIds: (ids: string[]) => void;
   salesPeople: ShmpStorePerson[];
@@ -410,6 +413,11 @@ function StoreFields({
         file={form.trnDocument}
         existingUrl={form.existingTrnUrl}
         hint="PDF or image · stored in S3"
+        onViewExisting={
+          form.existingTrnUrl && onViewDocument
+            ? () => onViewDocument("trn")
+            : undefined
+        }
         onChange={(file) => setFile("trnDocument", file)}
       />
       <TextField
@@ -425,6 +433,11 @@ function StoreFields({
         file={form.tradeLicenseDocument}
         existingUrl={form.existingTradeLicenseUrl}
         hint="PDF or image · stored in S3"
+        onViewExisting={
+          form.existingTradeLicenseUrl && onViewDocument
+            ? () => onViewDocument("tradeLicense")
+            : undefined
+        }
         onChange={(file) => setFile("tradeLicenseDocument", file)}
       />
       <TextField
@@ -439,6 +452,11 @@ function StoreFields({
         file={form.eidDocument}
         existingUrl={form.existingEidUrl}
         hint="PDF or image · stored in S3"
+        onViewExisting={
+          (form.existingEidUrl || form.existingEidFile) && onViewDocument
+            ? () => onViewDocument("eid")
+            : undefined
+        }
         onChange={(file) => setFile("eidDocument", file)}
       />
       <SalesmenPicker
@@ -783,17 +801,16 @@ export default function ShmpStoresPage() {
   );
 }
 
-function docLink(url?: string) {
-  if (!url) return "—";
+function docButton(onView?: () => void) {
+  if (!onView) return "—";
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
+    <button
+      type="button"
+      onClick={onView}
       className="font-medium text-brand-dark underline"
     >
       View
-    </a>
+    </button>
   );
 }
 
@@ -850,6 +867,18 @@ function StoreCard({
 
   function setFile(key: StoreFileKey, file: File | null) {
     setForm((prev) => ({ ...prev, [key]: file }));
+  }
+
+  async function viewDocument(kind: "trn" | "tradeLicense" | "eid") {
+    try {
+      const signed = await shmpStoreDocumentUrl(store._id, kind);
+      const url = String(signed.url || "").trim();
+      if (!url) throw new Error("Document not uploaded");
+      const opened = window.open(url, "_blank", "noopener");
+      if (!opened) throw new Error("Allow pop-ups to view the document");
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not open the document", "error");
+    }
   }
 
   async function onSave() {
@@ -914,44 +943,18 @@ function StoreCard({
           </p>
           <p className="mt-1 text-xs text-slate-500">
             {text(store.trnNo) ? `TRN ${text(store.trnNo)} · ` : ""}
-            TRN doc:{" "}
-            {store.trnDocumentUrl ? (
-              <a
-                href={store.trnDocumentUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-brand-dark underline"
-              >
-                View
-              </a>
-            ) : (
-              "—"
-            )}
+            TRN doc: {docButton(store.trnDocumentUrl ? () => void viewDocument("trn") : undefined)}
             {" · License doc: "}
-            {store.tradeLicenseDocumentUrl ? (
-              <a
-                href={store.tradeLicenseDocumentUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-brand-dark underline"
-              >
-                View
-              </a>
-            ) : (
-              "—"
+            {docButton(
+              store.tradeLicenseDocumentUrl
+                ? () => void viewDocument("tradeLicense")
+                : undefined,
             )}
             {text(store.eidNumber) ? ` · EID: ${text(store.eidNumber)}` : ""}
             {text(store.eidDocumentUrl) ? (
               <>
                 {" · EID doc: "}
-                <a
-                  href={text(store.eidDocumentUrl)}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-medium text-brand-dark underline"
-                >
-                  View
-                </a>
+                {docButton(() => void viewDocument("eid"))}
               </>
             ) : null}
           </p>
@@ -1024,12 +1027,26 @@ function StoreCard({
               value: formatTradeLicenseDate(store.tradeLicenseExpiry) || "—",
             },
             { label: "EID number", value: text(store.eidNumber) || "—" },
-            { label: "EID document", value: docLink(store.eidDocumentUrl) },
+            {
+              label: "EID document",
+              value: docButton(
+                store.eidDocumentUrl ? () => void viewDocument("eid") : undefined,
+              ),
+            },
             { label: "TRN number", value: text(store.trnNo) || "—" },
-            { label: "TRN document", value: docLink(store.trnDocumentUrl) },
+            {
+              label: "TRN document",
+              value: docButton(
+                store.trnDocumentUrl ? () => void viewDocument("trn") : undefined,
+              ),
+            },
             {
               label: "Trade license document",
-              value: docLink(store.tradeLicenseDocumentUrl),
+              value: docButton(
+                store.tradeLicenseDocumentUrl
+                  ? () => void viewDocument("tradeLicense")
+                  : undefined,
+              ),
             },
             { label: "Sales people", value: assigned.join(", ") || "—" },
             {
@@ -1055,6 +1072,7 @@ function StoreCard({
             }
             salesPeople={salesPeople}
             mode="edit"
+            onViewDocument={(kind) => void viewDocument(kind)}
           />
           <div className="flex items-end gap-2 sm:col-span-2">
             <PrimaryButton type="button" disabled={saving} onClick={() => void onSave()}>

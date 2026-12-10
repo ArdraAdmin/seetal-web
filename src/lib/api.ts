@@ -1039,6 +1039,34 @@ export const saveAdminStoreEid = (input: {
   });
 };
 
+export async function openAdminStoreDocument(
+  storeId: string,
+  kind: "trn" | "tradeLicense" | "eid",
+  isTemp = false,
+) {
+  const qs = new URLSearchParams({ kind });
+  if (isTemp) qs.set("isTemp", "true");
+  try {
+    const data = await request<{ url?: string }>(
+      `/admin/read/store-document/${encodeURIComponent(storeId)}?${qs}`,
+    );
+    const url = String(data?.url || "").trim();
+    if (!url) throw new ApiError("Document not uploaded", 404);
+    const opened = window.open(url, "_blank", "noopener");
+    if (!opened) throw new ApiError("Allow pop-ups to view the document", 400);
+  } catch (error) {
+    if (
+      kind === "eid" &&
+      error instanceof ApiError &&
+      (error.status === 404 || error.status === 400)
+    ) {
+      await openAdminStoreEidFile(storeId);
+      return;
+    }
+    throw error;
+  }
+}
+
 export async function openAdminStoreEidFile(storeId: string) {
   const headers = new Headers();
   const user = getStoredAuth();
