@@ -69,6 +69,14 @@ export function productRatio(product: Product) {
   return Number(product.ratio) || 0;
 }
 
+/** Sets or boxes per carton, falling back to pieces per carton. */
+export function productCartonRatio(product: {
+  cartonRatioValue?: unknown;
+  ratio?: unknown;
+}) {
+  return salesCartonRatio(product);
+}
+
 export function productCartonStock(product: Product) {
   const value = product.inQty?.amountInCartons ?? product.amountInCartons ?? 0;
   return Math.max(0, Number(value) || 0);
@@ -100,6 +108,27 @@ export function withPackingCartonRatio<T extends { itemRef?: string; cartonRatio
       .replace(/^'+/, "")
       .toLowerCase();
     const carton = byRef.get(ref);
+    if (!carton || line.cartonRatioValue === carton) return line;
+    return { ...line, cartonRatioValue: carton };
+  });
+}
+
+/** Carton price multiplier from the product being ordered, keyed by product id. */
+export function withProductCartonRatio<
+  T extends { productId: string; cartonRatioValue?: number },
+>(
+  lines: T[],
+  products: { _id?: string; cartonRatioValue?: unknown }[],
+): T[] {
+  const byId = new Map<string, number>();
+  for (const product of products) {
+    const id = String(product._id || "");
+    const carton = Number(product.cartonRatioValue);
+    if (!id || !Number.isFinite(carton) || !(carton > 0)) continue;
+    byId.set(id, carton);
+  }
+  return lines.map((line) => {
+    const carton = byId.get(line.productId);
     if (!carton || line.cartonRatioValue === carton) return line;
     return { ...line, cartonRatioValue: carton };
   });

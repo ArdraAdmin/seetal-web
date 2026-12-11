@@ -58,6 +58,10 @@ function toAssignedProduct(doc: Record<string, unknown>, homesId: string) {
     barcode: doc.barcode ? String(doc.barcode) : undefined,
     unit: doc.unit ? String(doc.unit) : undefined,
     ratio: asNumber(doc.ratio, 1),
+    ...(Number.isFinite(Number(doc.cartonRatioValue)) &&
+    Number(doc.cartonRatioValue) > 0
+      ? { cartonRatioValue: Number(doc.cartonRatioValue) }
+      : {}),
     sellingPrice: price,
     currentStorePrice: price,
     isDisplay: doc.isDisplay !== false,

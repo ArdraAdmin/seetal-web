@@ -5,9 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import {
+  alignCartPacking,
   fetchSalesStoreAccess,
   loadSundayDeliverySetting,
-  lookupSalesPacking,
   placeSalesOrder,
   placeSalesOrderPayload,
 } from "@/lib/api";
@@ -22,7 +22,6 @@ import {
   roundMoney,
   salesMoney,
   todayDateInput,
-  withPackingCartonRatio,
 } from "@/lib/sales";
 import type { SalesCartLine } from "@/lib/types";
 import { useAuth } from "@/components/AuthProvider";
@@ -83,22 +82,19 @@ export default function SalesCartPage() {
       setLocationReady(true);
       const saved = loadCart(storeId);
       setLines(saved);
-      const refs = saved.map((line) => line.itemRef).filter(Boolean);
-      if (refs.length > 0) {
-        try {
-          const packing = await lookupSalesPacking(refs);
-          if (cancelled) return;
-          const next = withPackingCartonRatio(saved, packing);
-          const changed = next.some(
-            (line, index) => line.cartonRatioValue !== saved[index]?.cartonRatioValue,
-          );
-          if (changed) {
-            setLines(next);
-            saveCart(storeId, next);
-          }
-        } catch {
-          /* Keep the saved line if packing cannot be loaded. */
+      if (saved.length === 0) return;
+      try {
+        const next = await alignCartPacking(saved);
+        if (cancelled) return;
+        const changed = next.some(
+          (line, index) => line.cartonRatioValue !== saved[index]?.cartonRatioValue,
+        );
+        if (changed) {
+          setLines(next);
+          saveCart(storeId, next);
         }
+      } catch {
+        /* Keep the saved line if packing cannot be loaded. */
       }
     })();
     return () => {
@@ -194,13 +190,24 @@ export default function SalesCartPage() {
     const sarvahCompanyId = forceSarvahInvoice
       ? loadSelectedSalesCompany()?.id
       : undefined;
+    const aligned = await alignCartPacking(lines);
+    const packingChanged = aligned.some(
+      (line, index) => line.cartonRatioValue !== lines[index]?.cartonRatioValue,
+    );
+    if (packingChanged) {
+      setLines(aligned);
+      saveCart(storeId, aligned);
+    }
+    const alignedTotal = cartTotals(aligned).totalCost;
     const body = placeSalesOrderPayload({
       salesId,
       placedBy: user.id,
       storeId,
-      lines,
+      lines: aligned,
       discount,
-      payableAmount: payable,
+      payableAmount: payableEdited
+        ? payable
+        : computedPayable(alignedTotal, discount, true),
       payableEdited,
       date: normalized.date,
       tempStore,

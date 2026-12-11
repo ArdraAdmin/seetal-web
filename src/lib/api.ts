@@ -29,7 +29,7 @@ import type {
 } from "./types";
 import { isObjectId } from "./approval";
 import { normalizeArtwork } from "./product-artwork";
-import { asProductList, asStoreList, cartTotals, cartUnitPriceEdited, lineAggregate, readSalesCatalogPage } from "./sales";
+import { asProductList, asStoreList, cartTotals, cartUnitPriceEdited, lineAggregate, readSalesCatalogPage, withPackingCartonRatio, withProductCartonRatio } from "./sales";
 import { companyIds, salesField } from "./profiles";
 import { sanitizeSalesExtraModules } from "./sales-extra-modules";
 import {
@@ -1663,6 +1663,36 @@ function asExistingInventoryItems(data: unknown): ExistingInventoryItem[] {
 
 export async function lookupSalesPacking(itemRefs: string[]) {
   return lookupInventoryByItemRefs(itemRefs);
+}
+
+/**
+ * Saved carts price cartons from pieces per carton when the catalogue omitted
+ * sets per carton. The ordered product is the source of that set count.
+ * An item-ref lookup only fills lines whose product has no carton ratio.
+ */
+export async function alignCartPacking(lines: SalesCartLine[]) {
+  if (lines.length === 0) return lines;
+  const products = (
+    await Promise.all(
+      lines.map((line) =>
+        line.productId
+          ? getProduct(line.productId).catch(() => null)
+          : Promise.resolve(null),
+      ),
+    )
+  ).filter((product): product is Product => Boolean(product));
+  let next = withProductCartonRatio(lines, products);
+  const missing = next.some((line) => !(Number(line.cartonRatioValue) > 0));
+  if (!missing) return next;
+  try {
+    const packing = await lookupSalesPacking(
+      next.map((line) => line.itemRef).filter(Boolean),
+    );
+    next = withPackingCartonRatio(next, packing);
+    return withProductCartonRatio(next, products);
+  } catch {
+    return next;
+  }
 }
 
 async function lookupInventoryByItemRefs(itemRefs: string[]) {

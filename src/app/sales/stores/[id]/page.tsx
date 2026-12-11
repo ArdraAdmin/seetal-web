@@ -28,9 +28,9 @@ import {
   upsertCartLine,
 } from "@/lib/sales-cart";
 import {
+  productCartonRatio,
   productCartonStock,
   productCategoryId,
-  productRatio,
   productUnit,
   productUnitPrice,
   productUnitStock,
@@ -445,7 +445,7 @@ function ProductCard({
   const [added, setAdded] = useState(false);
   const [adding, setAdding] = useState(false);
   const price = productUnitPrice(product);
-  const ratio = productRatio(product);
+  const ratio = productCartonRatio(product);
   const cartons = productCartonStock(product);
   const pieces = productUnitStock(product);
 
