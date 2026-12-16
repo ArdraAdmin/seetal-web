@@ -1,6 +1,7 @@
 import { describeApiError } from "./api-error-message";
 import { getStoredAuth } from "./auth";
 import { noteRejectedSession } from "./session";
+import { isShmpOrderPath } from "./shmp-orders";
 import type { ShmpProductionLog } from "./shmp-production";
 import type { ProductArtworkFile } from "./types";
 
@@ -753,7 +754,14 @@ export const shmpOrders = async (params?: Record<string, string>) => {
   const q = new URLSearchParams(params || {});
   const qs = q.toString();
   const data = await shmpRequest(qs ? `/orders?${qs}` : "/orders");
-  return Array.isArray(data) ? data : [];
+  if (!Array.isArray(data)) return [];
+  return data.filter((row) =>
+    isShmpOrderPath(
+      row && typeof row === "object"
+        ? (row as { tempOrderInvoiceNo?: unknown }).tempOrderInvoiceNo
+        : "",
+    ),
+  );
 };
 
 const orderDetailCache = new Map<string, unknown>();

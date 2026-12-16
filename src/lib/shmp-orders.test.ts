@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   cartonProgressLabel,
   dispatchFromLines,
+  isShmpOrderPath,
   orderMatchesQuery,
   orderPayableAmount,
   isOrderCancelled,
@@ -20,6 +21,17 @@ const order = {
   status: "InProduction",
   store: { storeName: "Al Ain Market", uid: "AA-01" },
 };
+
+describe("isShmpOrderPath", () => {
+  it("keeps SHMP paths and drops other companies", () => {
+    assert.equal(isShmpOrderPath("SHMP/Lav Sales/0008"), true);
+    assert.equal(isShmpOrderPath("shmp/pratham/0006"), true);
+    assert.equal(isShmpOrderPath("Sarvah/Nikesh/0111"), false);
+    assert.equal(isShmpOrderPath("STL/Nikesh/0001"), false);
+    assert.equal(isShmpOrderPath("SH Lakshmi/Akshay/0004"), false);
+    assert.equal(isShmpOrderPath(""), false);
+  });
+});
 
 describe("orderStoreName", () => {
   it("reads the populated store name", () => {

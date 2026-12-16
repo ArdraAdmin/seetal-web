@@ -25,6 +25,7 @@ import {
 import { canDownloadShmpInvoice, canSeeShmpOrderValue } from "@/lib/shmp-permissions";
 import {
   cartonProgressLabel,
+  isShmpOrderPath,
   orderMatchesQuery,
   orderPayableAmount,
   orderSection,
@@ -140,6 +141,11 @@ function ShmpOrdersPage() {
     router.replace(`/shmp/orders?${params.toString()}`, { scroll: false });
   }
 
+  const shmpPathOrders = useMemo(
+    () => orders.filter((order) => isShmpOrderPath(order.tempOrderInvoiceNo)),
+    [orders],
+  );
+
   const counts = useMemo(() => {
     const tally: Record<OrderSection, number> = {
       pending: 0,
@@ -147,30 +153,30 @@ function ShmpOrdersPage() {
       delivered: 0,
       cancelled: 0,
     };
-    for (const order of orders) tally[orderSection(order)] += 1;
+    for (const order of shmpPathOrders) tally[orderSection(order)] += 1;
     return tally;
-  }, [orders]);
+  }, [shmpPathOrders]);
 
   const visible = useMemo(
     () =>
       sortOrdersPendingFirst(
-        orders.filter(
+        shmpPathOrders.filter(
           (order) =>
             orderSection(order) === section && orderMatchesQuery(order, query),
         ),
       ),
-    [orders, query, section],
+    [shmpPathOrders, query, section],
   );
 
   const readyCartons = useMemo(
     () =>
       wholeCartons(
-        orders.reduce((sum, order) => {
+        shmpPathOrders.reduce((sum, order) => {
           if (orderSection(order) !== "ready") return sum;
           return sum + (Number(order.dispatch?.ready) || 0);
         }, 0),
       ),
-    [orders],
+    [shmpPathOrders],
   );
 
   async function downloadInvoice(order: OrdersBoardRow) {
@@ -334,10 +340,10 @@ function ShmpOrdersPage() {
                 </li>
               );
             })}
-            {!orders.length && !error ? (
+            {!shmpPathOrders.length && !error ? (
               <li className="text-slate-500">No SHMP orders yet.</li>
             ) : null}
-            {orders.length > 0 && visible.length === 0 ? (
+            {shmpPathOrders.length > 0 && visible.length === 0 ? (
               <li className="text-slate-500">
                 {query.trim()
                   ? "No orders match that search."

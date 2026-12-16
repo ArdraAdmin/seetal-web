@@ -258,6 +258,11 @@ export function orderPayableAmount(order: {
   return Number.isFinite(amount) ? amount : 0;
 }
 
+/** Manufacturing board: invoice path must start with SHMP/ (or the older shmp/). */
+export function isShmpOrderPath(invoiceNo: unknown) {
+  return /^shmp\//i.test(String(invoiceNo || "").trim());
+}
+
 export function orderMatchesQuery(
   order: {
     _id?: string;
