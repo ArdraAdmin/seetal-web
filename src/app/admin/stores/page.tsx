@@ -23,6 +23,7 @@ import {
 import {
   filterVisibleStoreSalesPeople,
   filterVisibleStoreSalesPersonIds,
+  salesPersonIdsInDirectory,
 } from "@/lib/store-sales-people";
 import { StoreRequestQueue } from "@/components/StoreRequestQueue";
 import { EXPIRY_ALERT_DAYS, isExpiringWithinDays } from "@/lib/expiry-window";
@@ -277,13 +278,13 @@ function SalesPersonChecklist({
   onChange: (ids: string[]) => void;
 }) {
   const visiblePeople = filterVisibleStoreSalesPeople(salesPeople);
-  const visibleIds = filterVisibleStoreSalesPersonIds(ids);
-  const selected = new Set(visibleIds);
+  const selectedIds = salesPersonIdsInDirectory(ids, visiblePeople);
+  const selected = new Set(selectedIds);
   function toggle(id: string) {
     onChange(
       selected.has(id)
-        ? visibleIds.filter((value) => value !== id)
-        : [...visibleIds, id],
+        ? selectedIds.filter((value) => value !== id)
+        : [...selectedIds, id],
     );
   }
 
@@ -599,11 +600,13 @@ export default function StoresPage() {
       toast(trnError, "info");
       return;
     }
-    const salesPersonIds = filterVisibleStoreSalesPersonIds(
+    const salesPersonIds = salesPersonIdsInDirectory(
       addForm.salesPersonIds,
+      salesPeople,
     );
-    const primarySalesPersonIds = filterVisibleStoreSalesPersonIds(
+    const primarySalesPersonIds = salesPersonIdsInDirectory(
       addForm.primarySalesPersonIds,
+      salesPeople,
     );
     if (salesPersonIds.length === 0) {
       toast("Choose a sales person", "info");
@@ -995,9 +998,13 @@ function StoreCard({
       toast("Enter a store code", "info");
       return;
     }
-    const salesPersonIds = filterVisibleStoreSalesPersonIds(form.salesPersonIds);
-    const primarySalesPersonIds = filterVisibleStoreSalesPersonIds(
+    const salesPersonIds = salesPersonIdsInDirectory(
+      form.salesPersonIds,
+      salesPeople,
+    );
+    const primarySalesPersonIds = salesPersonIdsInDirectory(
       form.primarySalesPersonIds,
+      salesPeople,
     );
     if (salesPersonIds.length === 0) {
       toast("Choose a sales person", "info");
@@ -1108,14 +1115,7 @@ function StoreCard({
     }
   }
 
-  const visibleSalesPeople = filterVisibleStoreSalesPeople(salesPeople);
-  const knownSalesIds = new Set(visibleSalesPeople.map((person) => person._id));
-  const salesOptions = [
-    ...filterVisibleStoreSalesPersonIds(assignedIds)
-      .filter((id) => !knownSalesIds.has(id))
-      .map((id) => ({ _id: id, name: salesPersonName(store, id, salesPeople) })),
-    ...visibleSalesPeople,
-  ];
+  const salesOptions = filterVisibleStoreSalesPeople(salesPeople);
 
   async function onBlock(next: boolean) {
     const previous = blocked;

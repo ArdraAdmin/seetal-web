@@ -4,6 +4,7 @@ import {
   filterVisibleStoreSalesPeople,
   filterVisibleStoreSalesPersonIds,
   isHiddenStoreSalesPersonId,
+  salesPersonIdsInDirectory,
 } from "./store-sales-people.ts";
 
 describe("store sales people", () => {
@@ -27,6 +28,16 @@ describe("store sales people", () => {
         "abc",
       ]),
       ["abc"],
+    );
+  });
+
+  it("drops a stored id that is no longer a sales account", () => {
+    assert.deepEqual(
+      salesPersonIdsInDirectory(
+        ["60518c8f8f5ade39006c046f", "lav-sales"],
+        [{ _id: "lav-sales", name: "Lav Sales" }],
+      ),
+      ["lav-sales"],
     );
   });
 });

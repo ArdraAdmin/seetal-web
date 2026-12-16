@@ -18,3 +18,14 @@ export function filterVisibleStoreSalesPeople<T extends { _id?: string }>(
 export function filterVisibleStoreSalesPersonIds(ids: string[]) {
   return (ids || []).filter((id) => !isHiddenStoreSalesPersonId(id));
 }
+
+/** Keep only people who are still in the sales directory. */
+export function salesPersonIdsInDirectory(
+  ids: string[],
+  people: { _id?: string }[],
+) {
+  const known = new Set(
+    (people || []).map((person) => String(person?._id || "").trim()).filter(Boolean),
+  );
+  return filterVisibleStoreSalesPersonIds(ids).filter((id) => known.has(id));
+}

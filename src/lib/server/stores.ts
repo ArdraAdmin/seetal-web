@@ -1242,6 +1242,10 @@ export async function proxyUpdateStoreRecord(
     contactNumber: text(input.contactNumber),
     salesPerson: salesPerson || undefined,
     salesPersons: salesIdList(input),
+    ...(Array.isArray(input.primarySalesPersons)
+      ? { primarySalesPersons: input.primarySalesPersons }
+      : {}),
+    ...(Array.isArray(input.companies) ? { companies: input.companies } : {}),
     tradeLicenseExpiry: tradeLicenseExpiry || undefined,
     eidNumber: Object.prototype.hasOwnProperty.call(input, "eidNumber")
       ? text(input.eidNumber)
