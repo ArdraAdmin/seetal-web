@@ -18,6 +18,7 @@ import {
   shmpNavVisible,
   shmpRecordAllowed,
 } from "./shmp-permissions";
+import { isArchivedCompany } from "./archived-company";
 import { isSuperAdminEmail } from "./super-admin-emails";
 
 export const CUSTOM_COMPANY_KEYS = ["stl", "sarvah", "shmp", "shlaxmi"] as const;
@@ -865,6 +866,13 @@ export function filterCompaniesForModule<
   if (!access) return companies;
   const keys = new Set(companyKeysWithModule(access, moduleId));
   return companies.filter((company) => {
+    if (
+      moduleId === "stock-transfer" &&
+      keys.size > 0 &&
+      isArchivedCompany(company)
+    ) {
+      return true;
+    }
     const key = companyKeyFromRecord(company);
     return key !== null && keys.has(key);
   });

@@ -148,6 +148,7 @@ export default function SalesHomePage() {
                 key: cacheKey,
                 stores: await fetchAssignedSalesStores(user.id, {
                   includeSarvahHomes: companyKey === "sarvah",
+                  company: companyKey,
                 }),
               };
             }
@@ -259,6 +260,7 @@ export default function SalesHomePage() {
         try {
           stores = await fetchAssignedSalesStores(user.id, {
             includeSarvahHomes: companyKey === "sarvah",
+            company: companyKey,
           });
           assignedCache.current = {
             key: `${user.id}:${companyKey}`,

@@ -16,7 +16,13 @@ import {
   type ShmpStorePerson,
 } from "@/lib/shmp-api";
 import { BlockStoreSwitch } from "@/components/BlockStoreSwitch";
+import { StoreCompanyPicker } from "@/components/StoreCompanyPicker";
 import { StoreDetailGrid } from "@/components/StoreDetailGrid";
+import {
+  companiesFromStore,
+  formatStoreCompanyLabels,
+  type StoreCompanyKey,
+} from "@/lib/store-companies";
 import { StoreDocumentField } from "@/components/StoreDocumentField";
 import { StoreRequestQueue } from "@/components/StoreRequestQueue";
 import { useAuth } from "@/components/AuthProvider";
@@ -66,6 +72,7 @@ type StoreForm = {
   trnDocument: File | null;
   tradeLicenseDocument: File | null;
   eidDocument: File | null;
+  companies: StoreCompanyKey[];
   existingTrnUrl?: string;
   existingTradeLicenseUrl?: string;
   existingEidUrl?: string;
@@ -93,6 +100,7 @@ const EMPTY_FORM: StoreForm = {
   trnDocument: null,
   tradeLicenseDocument: null,
   eidDocument: null,
+  companies: ["shmp"],
 };
 
 function text(value: unknown) {
@@ -151,6 +159,7 @@ function formFrom(store: ShmpStore): StoreForm {
     trnDocument: null,
     tradeLicenseDocument: null,
     eidDocument: null,
+    companies: companiesFromStore(store),
     existingTrnUrl: store.trnDocumentUrl,
     existingTradeLicenseUrl: store.tradeLicenseDocumentUrl,
     existingEidUrl: store.eidDocumentUrl,
@@ -325,6 +334,7 @@ function StoreFields({
   onViewDocument,
   setSalesPersonIds,
   setPrimarySalesPersonIds,
+  setCompanies,
   salesPeople,
   mode,
 }: {
@@ -334,6 +344,7 @@ function StoreFields({
   onViewDocument?: (kind: "trn" | "tradeLicense" | "eid") => void;
   setSalesPersonIds: (ids: string[]) => void;
   setPrimarySalesPersonIds: (ids: string[]) => void;
+  setCompanies: (companies: StoreCompanyKey[]) => void;
   salesPeople: ShmpStorePerson[];
   mode: "create" | "edit";
 }) {
@@ -351,6 +362,7 @@ function StoreFields({
         value={form.storeName}
         onChange={(e) => setField("storeName", e.target.value)}
       />
+      <StoreCompanyPicker value={form.companies} onChange={setCompanies} />
       <TextField
         label="Marks"
         optional
@@ -482,6 +494,10 @@ function validateForm(
     toast("Enter a store name", "info");
     return false;
   }
+  if (form.companies.length === 0) {
+    toast("Select at least one company", "info");
+    return false;
+  }
   if (mode === "edit" && !form.uid.trim()) {
     toast("Enter a store code", "info");
     return false;
@@ -594,6 +610,7 @@ function payloadFromForm(form: StoreForm) {
     tradeLicenseExpiry: tradeLicensePayload(form.tradeLicenseExpiry),
     eidNumber: form.eidNumber.trim(),
     trnNo: form.trnNo.trim() || undefined,
+    companies: form.companies,
   };
   if (
     form.trnDocument instanceof File ||
@@ -743,6 +760,9 @@ export default function ShmpStoresPage() {
               }
               setPrimarySalesPersonIds={(ids) =>
                 setAddForm((prev) => ({ ...prev, primarySalesPersonIds: ids }))
+              }
+              setCompanies={(companies) =>
+                setAddForm((prev) => ({ ...prev, companies }))
               }
               salesPeople={salesPeople}
               mode="create"
@@ -937,6 +957,7 @@ function StoreCard({
           <p className="mt-1 text-sm text-slate-600">{address || "No address"}</p>
           <p className="mt-1 text-xs text-slate-500">
             {phone || "No phone"}
+            {` · Visible to ${formatStoreCompanyLabels(store)}`}
             {assigned.length
               ? ` · Sales: ${assigned.join(", ")}`
               : " · No salesman assigned"}
@@ -1013,6 +1034,7 @@ function StoreCard({
         <StoreDetailGrid
           rows={[
             { label: "Store name", value: title },
+            { label: "Visible to", value: formatStoreCompanyLabels(store) },
             { label: "Marks", value: text(store.marks) || "—" },
             { label: "Alias", value: text(store.alias) || "—" },
             { label: "Phone", value: phone || "—" },
@@ -1069,6 +1091,9 @@ function StoreCard({
             }
             setPrimarySalesPersonIds={(ids) =>
               setForm((prev) => ({ ...prev, primarySalesPersonIds: ids }))
+            }
+            setCompanies={(companies) =>
+              setForm((prev) => ({ ...prev, companies }))
             }
             salesPeople={salesPeople}
             mode="edit"

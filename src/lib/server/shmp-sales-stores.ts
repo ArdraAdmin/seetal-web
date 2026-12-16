@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { andStoreMatch, companyStoresMatch } from "@/lib/store-companies";
 import { getMongoClient } from "./mongo";
 import { userIdFromAuthHeader } from "./password";
 
@@ -29,7 +30,7 @@ function assignedFilter(userId: string) {
     const oid = new ObjectId(userId);
     or.push({ salesPerson: oid }, { salesPersons: oid });
   }
-  return { environment: "shmp", $or: or };
+  return andStoreMatch(companyStoresMatch("shmp"), { $or: or });
 }
 
 function searchFilter(tag: string) {

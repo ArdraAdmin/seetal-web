@@ -136,6 +136,8 @@ export interface StoreProfile {
   eidDocumentFileName?: string;
   eidDocumentUrl?: string;
   copyCount?: number;
+  companies?: string[];
+  environment?: string;
   [key: string]: unknown;
 }
 

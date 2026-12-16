@@ -35,7 +35,13 @@ import {
 import { STORE_EXPORT_HEADERS, storeExportRow } from "@/lib/store-export";
 import { storeEidRequiredError } from "@/lib/store-eid";
 import { BlockStoreSwitch } from "@/components/BlockStoreSwitch";
+import { StoreCompanyPicker } from "@/components/StoreCompanyPicker";
 import { StoreDetailGrid } from "@/components/StoreDetailGrid";
+import {
+  companiesFromStore,
+  formatStoreCompanyLabels,
+  type StoreCompanyKey,
+} from "@/lib/store-companies";
 import { StoreDocumentField } from "@/components/StoreDocumentField";
 import { useToast } from "@/components/Toast";
 import {
@@ -72,6 +78,7 @@ type StoreForm = {
   tradeLicenseDocument: File | null;
   eidNumber: string;
   eidDocument: File | null;
+  companies: StoreCompanyKey[];
   existingTrnUrl?: string;
   existingTradeLicenseUrl?: string;
   existingEidUrl?: string;
@@ -97,6 +104,7 @@ const EMPTY_FORM: StoreForm = {
   tradeLicenseDocument: null,
   eidNumber: "",
   eidDocument: null,
+  companies: ["stl"],
 };
 
 function text(value: unknown) {
@@ -152,6 +160,7 @@ function formFrom(store: StoreProfile): StoreForm {
     tradeLicenseDocument: null,
     eidNumber: text(store.eidNumber),
     eidDocument: null,
+    companies: companiesFromStore(store),
     existingTrnUrl: text(store.trnDocumentUrl) || undefined,
     existingTradeLicenseUrl: text(store.tradeLicenseDocumentUrl) || undefined,
     existingEidUrl: text(store.eidDocumentUrl) || undefined,
@@ -313,6 +322,7 @@ function StoreFields({
   onViewDocument,
   setSalesPersonIds,
   setPrimarySalesPersonIds,
+  setCompanies,
   salesPeople,
   mode,
   isTemp = false,
@@ -326,6 +336,7 @@ function StoreFields({
   onViewDocument?: (kind: "trn" | "tradeLicense" | "eid") => void;
   setSalesPersonIds: (ids: string[]) => void;
   setPrimarySalesPersonIds: (ids: string[]) => void;
+  setCompanies: (companies: StoreCompanyKey[]) => void;
   salesPeople: ProfileUser[];
   mode: "create" | "edit";
   isTemp?: boolean;
@@ -340,6 +351,9 @@ function StoreFields({
         value={form.storeName}
         onChange={(e) => setField("storeName", e.target.value)}
       />
+      {isTemp ? null : (
+        <StoreCompanyPicker value={form.companies} onChange={setCompanies} />
+      )}
       <TextField
         label="Marks"
         optional
@@ -595,6 +609,10 @@ export default function StoresPage() {
       toast("Choose a sales person", "info");
       return;
     }
+    if (addForm.companies.length === 0) {
+      toast("Select at least one company", "info");
+      return;
+    }
     const eidError = storeEidRequiredError({
       eidNumber: addForm.eidNumber,
       file: eidDraft(addForm.eidDocument),
@@ -620,6 +638,7 @@ export default function StoresPage() {
         primarySalesPersons: primarySalesPersonIds,
         location: "—",
         tradeLicenseExpiry: tradeLicensePayload(addForm.tradeLicenseExpiry),
+        companies: addForm.companies,
         trnNo: addForm.trnNo.trim() || undefined,
         trnDocument: addForm.trnDocument,
         tradeLicenseDocument: addForm.tradeLicenseDocument,
@@ -739,6 +758,9 @@ export default function StoresPage() {
               }
               setPrimarySalesPersonIds={(ids) =>
                 setAddForm((prev) => ({ ...prev, primarySalesPersonIds: ids }))
+              }
+              setCompanies={(companies) =>
+                setAddForm((prev) => ({ ...prev, companies }))
               }
               salesPeople={salesPeople}
               mode="create"
@@ -981,6 +1003,10 @@ function StoreCard({
       toast("Choose a sales person", "info");
       return;
     }
+    if (!isTemp && form.companies.length === 0) {
+      toast("Select at least one company", "info");
+      return;
+    }
     const eidError = storeEidRequiredError({
       eidNumber: form.eidNumber,
       file: form.eidDocument instanceof File
@@ -1029,6 +1055,7 @@ function StoreCard({
         primarySalesPersons: primarySalesPersonIds,
         location: "—",
         tradeLicenseExpiry: tradeLicensePayload(form.tradeLicenseExpiry),
+        ...(isTemp ? {} : { companies: form.companies }),
         isTemp,
         isTempStore: isTemp,
         trnDocument: form.trnDocument,
@@ -1118,6 +1145,7 @@ function StoreCard({
           <p className="mt-1 text-sm text-slate-600">{address || "No address"}</p>
           <p className="mt-1 text-xs text-slate-500">
             {phone || "No phone"}
+            {isTemp ? "" : ` · Visible to ${formatStoreCompanyLabels(store)}`}
             {salesLabel ? ` · Sales: ${salesLabel}` : ""}
             {licenseExpiry ? ` · License expires ${licenseExpiry}` : ""}
           </p>
@@ -1181,6 +1209,9 @@ function StoreCard({
         <StoreDetailGrid
           rows={[
             { label: "Store name", value: title },
+            ...(isTemp
+              ? []
+              : [{ label: "Visible to", value: formatStoreCompanyLabels(store) }]),
             { label: "Marks", value: text(store.marks) || "—" },
             { label: "Alias", value: text(store.alias) || "—" },
             { label: "Phone", value: phone || "—" },
@@ -1236,6 +1267,9 @@ function StoreCard({
             }
             setPrimarySalesPersonIds={(ids) =>
               setForm((prev) => ({ ...prev, primarySalesPersonIds: ids }))
+            }
+            setCompanies={(companies) =>
+              setForm((prev) => ({ ...prev, companies }))
             }
             salesPeople={salesOptions}
             mode="edit"

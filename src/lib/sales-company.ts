@@ -1,4 +1,5 @@
 import type { Product } from "./types";
+import { isArchivedCompany } from "./archived-company";
 import { companyIds, stlCompanyId } from "./profiles";
 
 export interface SalesCompanyAccess {
@@ -12,7 +13,7 @@ function normalizeCompanyName(value: unknown) {
 }
 
 const ACCESS_KEY = "stl_sales_company_access";
-const CATALOG_KEY = "stl_sales_product_catalog_v3";
+const CATALOG_KEY = "stl_sales_product_catalog_v4";
 const STORES_KEY = "stl_sales_downloaded_stores";
 const ALLOWED_IDS_KEY = "stl_sales_allowed_product_ids";
 
@@ -118,6 +119,16 @@ export function isProductAllowed(product: Product, access: SalesCompanyAccess) {
   const allowedNames = allowedCompanyNames(access);
   const id = productCompanyId(product);
   const name = productCompanyName(product);
+  const company = product.company;
+  if (
+    isArchivedCompany(
+      company && typeof company === "object"
+        ? company
+        : { name },
+    )
+  ) {
+    return false;
+  }
   if (!id && !name) {
     return (
       access.includeUnassigned ||

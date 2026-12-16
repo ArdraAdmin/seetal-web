@@ -33,7 +33,7 @@ export default function StockTransferPage() {
     setLoading(true);
     setError(null);
     try {
-      const list = await getCompanies();
+      const list = await getCompanies({ includeArchived: true });
       setCompanies(list);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load companies");

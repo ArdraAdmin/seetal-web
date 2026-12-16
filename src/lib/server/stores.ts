@@ -12,6 +12,15 @@ import { parseTradeLicenseExpiryDate } from "@/lib/store-documents";
 import { isStoreObjectKey, storeEidNumberError } from "@/lib/store-eid";
 import { storeDisplayName, storeIdentity } from "@/lib/stores";
 import {
+  andStoreMatch,
+  companiesFromStore,
+  companyStoresMatch,
+  isStoreCompanyKey,
+  parseStoreCompanies,
+  sellingStoresMatch,
+  type StoreCompanyKey,
+} from "@/lib/store-companies";
+import {
   getMongoClient,
   isDatabaseNotConfigured,
 } from "./mongo";
@@ -40,6 +49,7 @@ type StoreDoc = {
   primarySalesPersons?: Array<ObjectId | string>;
   orderBlocked?: boolean;
   environment?: string;
+  companies?: string[];
   tradeLicenseExpiry?: Date | string | null;
   trnDocumentUrl?: string;
   tradeLicenseDocumentUrl?: string;
@@ -84,6 +94,8 @@ export type AdminStoreRow = {
   orderBlocked?: boolean;
   salesman?: { _id: string; name: string };
   copyCount: number;
+  companies?: string[];
+  environment?: string;
 };
 
 async function mongoDb() {
@@ -243,12 +255,13 @@ async function loadStores(): Promise<StoreDoc[]> {
     eidDocumentFileName: 1,
     eidDocumentContentType: 1,
     eidDocumentUrl: 1,
+    companies: 1,
+    environment: 1,
   };
-  // Keep SHMP (environment: shmp) stores out of the STL admin stores list.
   const [permanent, temporary] = await Promise.all([
     database
       .collection("stores")
-      .find({ environment: { $ne: "shmp" } }, { projection })
+      .find(sellingStoresMatch(), { projection })
       .toArray(),
     database.collection("tempstores").find({}, { projection }).toArray(),
   ]);
@@ -436,6 +449,8 @@ function toRow(
     orderBlocked: doc.orderBlocked === true,
     salesman: salesId && salesName ? { _id: salesId, name: salesName } : undefined,
     copyCount,
+    companies: companiesFromStore(doc),
+    environment: text(doc.environment) || undefined,
   };
 }
 
@@ -580,6 +595,15 @@ export async function updateStoreRecord(token: string | null, body: unknown) {
   if (trnNo === undefined) $unset.trnNo = "";
   if (!tradeLicenseExpiry) $unset.tradeLicenseExpiry = "";
   if (hasEidNumber && !eidNumber) $unset.eidNumber = "";
+  if (!current.isTemp && input.companies != null && input.companies !== "") {
+    const companies = parseStoreCompanies(input.companies);
+    if (!companies || companies.length === 0) {
+      throw new Error("Select at least one company");
+    }
+    $set.companies = companies;
+    if (companies.includes("shmp")) $set.environment = "shmp";
+    else $unset.environment = "";
+  }
   if (Object.keys($unset).length) update.$unset = $unset;
 
   const database = await mongoDb();
@@ -776,6 +800,7 @@ function salesStoreProjection() {
     primarySalesPersons: 1,
     orderBlocked: 1,
     environment: 1,
+    companies: 1,
     tradeLicenseExpiry: 1,
     eidNumber: 1,
   };
@@ -812,7 +837,7 @@ function toSalesStore(doc: Record<string, unknown>, isTemp: boolean) {
 export async function listAssignedStoresForSalesUser(
   token: string | null,
   userId: string,
-  options?: { includeSarvahHomes?: boolean },
+  options?: { includeSarvahHomes?: boolean; company?: StoreCompanyKey | null },
 ) {
   const id = text(userId);
   if (!id) throw new Error("Sales person is required");
@@ -824,10 +849,15 @@ export async function listAssignedStoresForSalesUser(
   const database = await mongoDb();
   const assigned = { $or: assignedMongoOr(id) };
   const projection = salesStoreProjection();
+  const company =
+    options?.company && isStoreCompanyKey(options.company) && options.company !== "shmp"
+      ? options.company
+      : null;
+  const visibility = company ? companyStoresMatch(company) : sellingStoresMatch();
   const [permanent, temporary] = await Promise.all([
     database
       .collection("stores")
-      .find({ environment: { $ne: "shmp" }, ...assigned }, { projection })
+      .find(andStoreMatch(visibility, assigned), { projection })
       .sort({ storeName: 1 })
       .toArray(),
     database

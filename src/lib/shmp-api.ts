@@ -1011,6 +1011,7 @@ export type ShmpStore = {
   primarySalesPersons?: Array<string | ShmpStorePerson>;
   orderBlocked?: boolean;
   environment?: string;
+  companies?: string[];
 };
 
 export type ShmpStoreWriteInput = {
@@ -1030,6 +1031,7 @@ export type ShmpStoreWriteInput = {
   primarySalesPersons?: string[];
   location?: string;
   tradeLicenseExpiry?: string;
+  companies?: string[];
   eidNumber?: string;
   trnDocument?: File | null;
   tradeLicenseDocument?: File | null;
@@ -1063,6 +1065,9 @@ function appendStoreFormData(body: ShmpStoreWriteInput) {
   fd.append("salesPersons", JSON.stringify(body.salesPersons || []));
   if (Array.isArray(body.primarySalesPersons)) {
     fd.append("primarySalesPersons", JSON.stringify(body.primarySalesPersons));
+  }
+  if (body.companies?.length) {
+    fd.append("companies", JSON.stringify(body.companies));
   }
   if (body.trnDocument) fd.append("trnDocument", body.trnDocument);
   if (body.tradeLicenseDocument) {

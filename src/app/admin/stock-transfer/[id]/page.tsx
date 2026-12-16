@@ -63,7 +63,7 @@ export default function StockTransferProductsPage() {
     setSelected(new Set());
     setVisibleCount(PAGE_SIZE);
     try {
-      const list = await getCompanies();
+      const list = await getCompanies({ includeArchived: true });
       setCompanies(list);
       const allowedNow = filterCompaniesForModule(
         list,

@@ -74,6 +74,7 @@ import { pageShmpAssignedInventory } from "./shmp-sales-inventory";
 import { exportRangeBounds } from "./invoice";
 import { viewableVehicleFileType } from "./vehicle-records";
 import { inventoryFieldsFromRecord } from "./inventory-companies";
+import { isArchivedCompany } from "./archived-company";
 
 const REMOTE_API_BASE = (
   process.env.NEXT_PUBLIC_API_BASE ?? "https://stl-api-testing.herokuapp.com"
@@ -870,6 +871,7 @@ export type StoreEditInput = {
   tradeLicenseExpiry?: string;
   isTemp?: boolean;
   isTempStore?: boolean;
+  companies?: string[];
   trnDocument?: File | null;
   tradeLicenseDocument?: File | null;
 };
@@ -891,6 +893,7 @@ export type StoreCreateInput = {
   primarySalesPersons?: string[];
   location?: string;
   tradeLicenseExpiry?: string;
+  companies?: string[];
   trnDocument?: File | null;
   tradeLicenseDocument?: File | null;
 };
@@ -925,6 +928,9 @@ function appendAdminStoreFormData(
   }
   if (Array.isArray(body.primarySalesPersons)) {
     fd.append("primarySalesPersons", JSON.stringify(body.primarySalesPersons));
+  }
+  if (body.companies?.length) {
+    fd.append("companies", JSON.stringify(body.companies));
   }
   if (body.trnDocument instanceof File) fd.append("trnDocument", body.trnDocument);
   if (body.tradeLicenseDocument instanceof File) {
@@ -1338,12 +1344,17 @@ function asCompanyRecord(item: unknown): CompanyRecord | null {
   };
 }
 
-export async function getCompanies() {
-  const data = await request<unknown>("/admin/company");
+export async function getCompanies(options?: { includeArchived?: boolean }) {
+  const path = options?.includeArchived
+    ? "/admin/company?includeArchived=1"
+    : "/admin/company";
+  const data = await request<unknown>(path);
   if (!Array.isArray(data)) return [] as CompanyRecord[];
-  return data
+  const rows = data
     .map(asCompanyRecord)
     .filter((item): item is CompanyRecord => Boolean(item));
+  if (options?.includeArchived) return rows;
+  return rows.filter((company) => !isArchivedCompany(company));
 }
 
 const COMPANY_DIR_KEY = "stl_company_directory";
@@ -2935,10 +2946,11 @@ async function downloadShmpAssignedStores(userId: string) {
 
 export function fetchAssignedSalesStores(
   userId: string,
-  options?: { includeSarvahHomes?: boolean },
+  options?: { includeSarvahHomes?: boolean; company?: SalesCompanyKey | null },
 ) {
   const params = new URLSearchParams({ userId });
   if (options?.includeSarvahHomes) params.set("includeSarvahHomes", "1");
+  if (options?.company) params.set("company", options.company);
   return siteRequest<StoreProfile[]>(
     `/api/sales/assigned-stores?${params.toString()}`,
   );
@@ -2979,7 +2991,11 @@ export async function getSalesStorePage(
   if (company === "shmp") return requestShmpStorePage(userId, page);
   const data = await request<unknown>("/sales/store", {
     method: "POST",
-    body: JSON.stringify({ userId, page }),
+    body: JSON.stringify({
+      userId,
+      page,
+      ...(company ? { company } : {}),
+    }),
   });
   return parseSalesStorePage(data);
 }
@@ -3003,6 +3019,7 @@ export async function searchSalesStores(
       tag,
       page,
       userId: userId || getStoredAuth()?.id || "",
+      ...(company ? { company } : {}),
     }),
   });
   return asStoreList(data);
@@ -3153,19 +3170,23 @@ export async function downloadSalesStores(
     }
     return [...byId.values()];
   }
+  const storeQuery = new URLSearchParams();
+  if (userId) storeQuery.set("userId", userId);
+  if (company) storeQuery.set("company", company);
+  const storeQs = storeQuery.toString();
   const downloaded = asStoreList(
-    await request<unknown>(
-      userId
-        ? `/sales/store?userId=${encodeURIComponent(userId)}`
-        : "/sales/store",
-    ),
+    await request<unknown>(storeQs ? `/sales/store?${storeQs}` : "/sales/store"),
   );
   const byId = new Map(downloaded.map((store) => [store._id, store]));
   if (userId) {
     try {
       const data = await request<{ myStoreArr?: StoreProfile[] }>("/sales/store", {
         method: "POST",
-        body: JSON.stringify({ userId, page: 1 }),
+        body: JSON.stringify({
+          userId,
+          page: 1,
+          ...(company ? { company } : {}),
+        }),
       });
       for (const store of data.myStoreArr || []) {
         const existing = byId.get(store._id);

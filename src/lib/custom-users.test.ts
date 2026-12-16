@@ -209,6 +209,32 @@ describe("custom user access", () => {
     );
   });
 
+  it("shows Archived with stock transfer and hides it from other modules", () => {
+    const stockAccess = sanitizeCustomAccess({
+      companies: ["stl"],
+      modules: { stl: ["stock-transfer", "inventory"] },
+    });
+    assert.equal(stockAccess.ok, true);
+    if (!stockAccess.ok) return;
+    const companies = [
+      { name: "STL" },
+      { name: "Archived" },
+      { name: "Sarvah" },
+    ];
+    assert.deepEqual(
+      filterCompaniesForModule(companies, stockAccess.access, "stock-transfer").map(
+        (company) => company.name,
+      ),
+      ["STL", "Archived"],
+    );
+    assert.deepEqual(
+      filterCompaniesForModule(companies, stockAccess.access, "inventory").map(
+        (company) => company.name,
+      ),
+      ["STL"],
+    );
+  });
+
   it("validates the create and edit payloads", () => {
     const created = validateCustomUserInput(
       {
