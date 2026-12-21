@@ -53,6 +53,15 @@ export function companiesFromStore(doc: {
   return [...SELLING_KEYS];
 }
 
+/** True when the store is sold only under SHMP. Shared stores stay visible to selling companies. */
+export function isShmpOnlyStore(doc: {
+  companies?: unknown;
+  environment?: unknown;
+} | null | undefined) {
+  const companies = companiesFromStore(doc);
+  return companies.length === 1 && companies[0] === "shmp";
+}
+
 export function formatStoreCompanyLabels(doc: {
   companies?: unknown;
   environment?: unknown;

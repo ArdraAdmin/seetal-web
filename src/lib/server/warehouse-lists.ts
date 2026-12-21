@@ -5,6 +5,7 @@ import { readSundayDelivery } from "@/lib/server/sunday-delivery";
 import { getMongoClient } from "./mongo";
 import { userIdFromAuthHeader } from "./password";
 import { warehouseListAllowed } from "@/lib/warehouse-list-access";
+import { isShmpOnlyStore } from "@/lib/store-companies";
 
 export type WarehouseListTag = "customs" | "daily" | "loading";
 
@@ -147,10 +148,11 @@ async function stlWarehouseShmpExclusion(
       .toArray(),
     database
       .collection("stores")
-      .find({ environment: "shmp" })
-      .project({ _id: 1 })
+      .find({ $or: [{ environment: "shmp" }, { companies: "shmp" }] })
+      .project({ _id: 1, environment: 1, companies: 1 })
       .toArray(),
   ]);
+  const shmpOnlyStores = stores.filter((store) => isShmpOnlyStore(store));
   const nor: Document[] = [
     { tempOrderInvoiceNo: /^shmp\//i },
     { invoiceNumber: /^shmp\//i },
@@ -158,8 +160,8 @@ async function stlWarehouseShmpExclusion(
   if (companies.length) {
     nor.push({ company: { $in: companies.map((row) => row._id) } });
   }
-  if (stores.length) {
-    nor.push({ store: { $in: stores.map((row) => row._id) } });
+  if (shmpOnlyStores.length) {
+    nor.push({ store: { $in: shmpOnlyStores.map((row) => row._id) } });
   }
   return { $nor: nor };
 }
