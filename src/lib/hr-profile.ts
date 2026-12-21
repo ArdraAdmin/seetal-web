@@ -250,7 +250,7 @@ export function validateHrProfileForm(
     visa?: boolean;
     insurance?: boolean;
   },
-  options?: { requireCompany?: boolean },
+  options?: { requireCompany?: boolean; requireEmploymentContract?: boolean },
 ): string | null {
   if (!form.visaName.trim()) return "Name as per visa is required";
   if (!form.visaDesignation.trim()) return "Designation as per visa is required";
@@ -272,7 +272,12 @@ export function validateHrProfileForm(
   if (shown?.insurance !== false) {
     if (!form.insuranceExpiry) return "Insurance expiry is required";
     if (!form.insuranceCopy?.key) return "Insurance copy is required";
-    if (!form.employmentContractCopy?.key) return "Employment contract copy is required";
+    if (
+      options?.requireEmploymentContract !== false &&
+      !form.employmentContractCopy?.key
+    ) {
+      return "Employment contract copy is required";
+    }
   }
   if (shown?.salary !== false && scope === "shmp") {
     if (form.basicSalary.trim() === "") return "Basic salary is required";

@@ -150,6 +150,7 @@ export function HrStaffEditor({ scope }: { scope: "stl" | "shmp" }) {
     }
     const problem = validateHrProfileForm(form, scope, shown, {
       requireCompany: scope === "stl",
+      requireEmploymentContract: scope !== "stl",
     });
     if (problem) {
       toast(problem, "info");
@@ -322,6 +323,7 @@ export function HrStaffEditor({ scope }: { scope: "stl" | "shmp" }) {
                   : undefined
               }
               showProductionWorker={scope === "shmp"}
+              employmentContractOptional={scope === "stl"}
             />
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <PrimaryButton type="submit" disabled={busy || removing || (creating ? !canCreate : !canUpdate)}>

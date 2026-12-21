@@ -182,6 +182,7 @@ export function HrProfileFields({
   shown,
   detail,
   showProductionWorker = false,
+  employmentContractOptional = false,
 }: {
   form: HrProfileFormState;
   onChange: (form: HrProfileFormState) => void;
@@ -192,6 +193,7 @@ export function HrProfileFields({
   shown?: HrFieldVisibility;
   detail?: Record<string, boolean>;
   showProductionWorker?: boolean;
+  employmentContractOptional?: boolean;
 }) {
   const showSalary = shown?.salary !== false;
   const showPassport = shown?.passport !== false;
@@ -403,7 +405,7 @@ export function HrProfileFields({
         <div className="grid gap-3 sm:grid-cols-2">
           {fieldOn("insuranceExpiry") ? <TextField label="Insurance expiry" type="date" required value={form.insuranceExpiry} disabled={disabled} onChange={text("insuranceExpiry")} /> : null}
           {fieldOn("insuranceCopy") ? <FileField label="Insurance copy" required value={form.insuranceCopy} disabled={disabled} onUpload={onUpload} onChange={(file) => set("insuranceCopy", file)} /> : null}
-          {fieldOn("employmentContractCopy") ? <FileField label="Employment contract copy" required value={form.employmentContractCopy} disabled={disabled} onUpload={onUpload} onChange={(file) => set("employmentContractCopy", file)} /> : null}
+          {fieldOn("employmentContractCopy") ? <FileField label="Employment contract copy" required={!employmentContractOptional} optional={employmentContractOptional} value={form.employmentContractCopy} disabled={disabled} onUpload={onUpload} onChange={(file) => set("employmentContractCopy", file)} /> : null}
           <div className="text-sm text-slate-600">
             <p className="font-medium text-ink">Contract expiry</p>
             <p className="mt-1">Same as the EID expiry{form.eidExpiry ? `: ${formatHrDate(form.eidExpiry)}` : ""}.</p>

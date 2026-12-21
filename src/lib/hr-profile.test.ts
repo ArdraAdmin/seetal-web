@@ -67,6 +67,12 @@ describe("HR profile form", () => {
     form.visaNumber = "UID-1";
     form.insuranceExpiry = "2027-03-01";
     form.insuranceCopy = { key: "hr-documents/1-d.pdf", fileName: "d.pdf" };
+    assert.equal(validateHrProfileForm(form), "Employment contract copy is required");
+    assert.equal(validateHrProfileForm(form, "shmp"), "Employment contract copy is required");
+    assert.equal(
+      validateHrProfileForm(form, undefined, undefined, { requireEmploymentContract: false }),
+      null,
+    );
     form.employmentContractCopy = { key: "hr-documents/1-e.pdf", fileName: "e.pdf" };
     assert.equal(validateHrProfileForm(form), null);
     assert.equal(validateHrProfileForm(form, "shmp"), "Basic salary is required");
@@ -84,6 +90,18 @@ describe("HR profile form", () => {
     assert.equal(
       validateHrProfileForm(form, "stl", undefined, { requireCompany: true }),
       null,
+    );
+    form.employmentContractCopy = null;
+    assert.equal(
+      validateHrProfileForm(form, "stl", undefined, {
+        requireCompany: true,
+        requireEmploymentContract: false,
+      }),
+      null,
+    );
+    assert.equal(
+      validateHrProfileForm(form, "stl", undefined, { requireCompany: true }),
+      "Employment contract copy is required",
     );
   });
 
