@@ -7,18 +7,30 @@ import {
   existingItemLabel,
   getCategories,
   getCompanies,
+  getMasterCategories,
   updateInventoryQuantities,
   type CompanyRecord,
   type ExistingInventoryItem,
 } from "@/lib/api";
-import { parseCategoryGroups, type CategoryGroup } from "@/lib/categories";
+import {
+  mergeCategoryGroups,
+  parseCategoryGroups,
+  parseMasterCategories,
+  type CategoryGroup,
+} from "@/lib/categories";
 import {
   addInventoryUploadRows,
+  matchUploadCompany,
   parseInventoryUploadFile,
   syncInventoryUploadRows,
   type InventoryUploadRow,
   type InventoryUploadTable,
 } from "@/lib/inventory-upload";
+import {
+  inventoryCompanyLabel,
+  type InventoryCompanyKey,
+} from "@/lib/inventory-companies";
+import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import { useToast } from "@/components/Toast";
 import { Card, PrimaryButton, SecondaryButton } from "@/components/ui";
 
@@ -67,7 +79,11 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
-export function InventoryBulkUpload() {
+export function InventoryBulkUpload({
+  companyKey,
+}: {
+  companyKey?: InventoryCompanyKey | null;
+}) {
   const { toast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -82,13 +98,27 @@ export function InventoryBulkUpload() {
   );
   const [groups, setGroups] = useState<CategoryGroup[]>([]);
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
+  const forcedCompany =
+    companyKey && companies.length > 0
+      ? (() => {
+          const resolved = resolveSalesCompanyByKey(companyKey, companies);
+          return resolved
+            ? companies.find((company) => company._id === resolved.id) || null
+            : null;
+        })()
+      : null;
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getCategories(), getCompanies()])
-      .then(([categoryData, companyData]) => {
+    Promise.all([getCategories(), getMasterCategories(), getCompanies()])
+      .then(([categoryData, masterData, companyData]) => {
         if (cancelled) return;
-        setGroups(parseCategoryGroups(categoryData));
+        setGroups(
+          mergeCategoryGroups(
+            parseCategoryGroups(categoryData),
+            parseMasterCategories(masterData),
+          ),
+        );
         setCompanies(companyData);
       })
       .catch(() => {
@@ -119,7 +149,7 @@ export function InventoryBulkUpload() {
 
   async function addNewRows(rows: InventoryUploadRow[]) {
     if (rows.length === 0) return { added: 0, errors: [] as string[] };
-    return addInventoryUploadRows(rows, groups, companies);
+    return addInventoryUploadRows(rows, groups, companies, forcedCompany);
   }
 
   async function finishUpload(options: { updateExisting: boolean }) {
@@ -134,12 +164,21 @@ export function InventoryBulkUpload() {
         const updates = existingItems
           .map((item) => byRef.get(item.itemRef))
           .filter((row): row is InventoryUploadRow => Boolean(row))
-          .map((row) => ({
-            itemRef: row.itemRef,
-            closingQty: row.closingQty,
-          }));
+          .map((row) => {
+            const company =
+              forcedCompany || matchUploadCompany(row.company, companies);
+            return {
+              itemRef: row.itemRef,
+              closingQty: row.closingQty,
+              company: company?._id,
+            };
+          })
+          .filter((row) => Boolean(row.company));
         if (updates.length > 0) {
-          const result = await updateInventoryQuantities(updates);
+          const result = await updateInventoryQuantities(
+            updates,
+            forcedCompany?._id,
+          );
           updatedCount =
             result && typeof result === "object" && "updated" in result
               ? Number((result as { updated?: unknown }).updated) || 0
@@ -192,6 +231,13 @@ export function InventoryBulkUpload() {
       toast("Categories and companies are still loading. Try again.", "info");
       return;
     }
+    if (companyKey && !forcedCompany) {
+      toast(
+        `${inventoryCompanyLabel(companyKey)} company was not found`,
+        "error",
+      );
+      return;
+    }
     setUploading(true);
     resetCheck();
     try {
@@ -202,12 +248,14 @@ export function InventoryBulkUpload() {
       }
       const existing = await checkProductsByItemRefs(
         table.rows.map((row) => row.itemRef),
+        forcedCompany?._id,
       );
       const created = await syncInventoryUploadRows(
         table.rows,
         existing,
         groups,
         companies,
+        forcedCompany,
       );
       if (created.errors.length > 0 && created.added === 0 && created.updated === 0) {
         toast(created.errors.slice(0, 4).join(". "), "error");
@@ -256,6 +304,9 @@ export function InventoryBulkUpload() {
               replaces the price, unless the price is 0. R replaces quantity and
               price. N adds a new item. A price of 0 leaves the current price
               unchanged.
+              {companyKey
+                ? ` This upload stays on ${inventoryCompanyLabel(companyKey)} inventory.`
+                : " Each row is added or updated only for the company named on that row."}
             </p>
           </div>
           <SecondaryButton type="button" onClick={downloadTemplate}>

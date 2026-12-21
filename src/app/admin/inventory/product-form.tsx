@@ -35,7 +35,10 @@ import { normalizeArtwork } from "@/lib/product-artwork";
 import { Card, PrimaryButton, SecondaryButton, TextField } from "@/components/ui";
 import { useAuth } from "@/components/AuthProvider";
 import { filterCompaniesForModule, portalFieldVisible } from "@/lib/custom-users";
-import type { InventoryCompanyKey } from "@/lib/inventory-companies";
+import {
+  inventoryCompanyHref,
+  type InventoryCompanyKey,
+} from "@/lib/inventory-companies";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 
 const COMPANY_ORDER = ["SH Lakshmi", "SHMP", "Sarvah", "STL"] as const;
@@ -255,6 +258,9 @@ export function ProductForm({
   const showPrice = portalFieldVisible(user?.customAccess, "selling", "inventory", "selling-price");
   const showQty = portalFieldVisible(user?.customAccess, "selling", "inventory", "quantity");
   const editing = Boolean(product?._id);
+  const inventoryHref = companyKey
+    ? inventoryCompanyHref(companyKey)
+    : "/admin/inventory";
   const [saving, setSaving] = useState(false);
   const [groups, setGroups] = useState<CategoryGroup[]>([]);
   const [companies, setCompanies] = useState<CompanyRecord[]>([]);
@@ -426,7 +432,10 @@ export function ProductForm({
     setExistsError(null);
     try {
       if (!editing) {
-        const existing = await checkProductsByItemRefs([form.itemRef]);
+        const existing = await checkProductsByItemRefs(
+          [form.itemRef],
+          form.company,
+        );
         if (existing.length > 0) {
           const label = existingItemLabel(existing[0]);
           setExistsError(label);
@@ -466,7 +475,7 @@ export function ProductForm({
       if (editing) {
         await updateProduct(payload);
         toast("Product updated", "success");
-        router.push("/admin/inventory");
+        router.push(inventoryHref);
         return;
       }
       const created = await addProductManual(payload);
@@ -504,7 +513,7 @@ export function ProductForm({
         return;
       }
       toast("Product added", "success");
-      router.push("/admin/inventory");
+      router.push(inventoryHref);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Save failed";
       if (!editing && /duplicate|e11000|already exist/i.test(message)) {
@@ -697,7 +706,7 @@ export function ProductForm({
           </PrimaryButton>
           <SecondaryButton
             type="button"
-            onClick={() => router.push("/admin/inventory")}
+            onClick={() => router.push(inventoryHref)}
           >
             Cancel
           </SecondaryButton>

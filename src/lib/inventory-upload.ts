@@ -6,6 +6,21 @@ import {
   normalizeItemRef,
 } from "./api";
 import type { CategoryGroup } from "./categories";
+import {
+  categoriesForUploadCompany,
+  existingUploadKey,
+  matchUploadCompany,
+  resolveUploadRowCompany,
+  uploadCompanyKey,
+} from "./inventory-upload-scope";
+
+export {
+  categoriesForUploadCompany,
+  existingUploadKey,
+  matchUploadCompany,
+  resolveUploadRowCompany,
+  uploadCompanyKey,
+};
 
 export interface InventoryUploadRow {
   itemRef: string;
@@ -224,21 +239,6 @@ export async function parseInventoryUploadFile(
   return tableFromRows(rows);
 }
 
-export function matchUploadCompany(
-  value: string,
-  companies: CompanyRecord[],
-) {
-  const want = normalizeMatch(value);
-  if (!want) return null;
-  return (
-    companies.find((company) => {
-      const name = normalizeMatch(company.name || "");
-      const prefix = normalizeMatch(company.prefix || "");
-      return want === name || want === prefix || name.includes(want) || want.includes(name);
-    }) || null
-  );
-}
-
 export function matchUploadCategory(
   masterName: string,
   subName: string,
@@ -265,6 +265,7 @@ export async function addInventoryUploadRows(
   rows: InventoryUploadRow[],
   groups: CategoryGroup[],
   companies: CompanyRecord[],
+  forcedCompany?: CompanyRecord | null,
 ) {
   const errors: string[] = [];
   let added = 0;
@@ -282,21 +283,20 @@ export async function addInventoryUploadRows(
       errors.push(`${row.itemRef}: PCS/CTNS must be greater than 0`);
       continue;
     }
+    const resolved = resolveUploadRowCompany(row, companies, forcedCompany);
+    if (!resolved.company) {
+      errors.push(resolved.error);
+      continue;
+    }
+    const company = resolved.company;
     const category = matchUploadCategory(
       row.masterCategory,
       row.subCategory,
-      groups,
+      categoriesForUploadCompany(groups, uploadCompanyKey(company)),
     );
     if (!category) {
       errors.push(
         `${row.itemRef}: category not found — ${row.masterCategory || "(blank)"} / ${row.subCategory || "(blank)"}`,
-      );
-      continue;
-    }
-    const company = matchUploadCompany(row.company, companies);
-    if (!company) {
-      errors.push(
-        `${row.itemRef}: company not found — ${row.company || "(blank)"}`,
       );
       continue;
     }
@@ -331,9 +331,13 @@ export async function syncInventoryUploadRows(
   existing: ExistingInventoryItem[],
   groups: CategoryGroup[],
   companies: CompanyRecord[],
+  forcedCompany?: CompanyRecord | null,
 ) {
-  const existingByRef = new Map(
-    existing.map((item) => [normalizeItemRef(item.itemRef), item]),
+  const existingByKey = new Map(
+    existing.map((item) => [
+      existingUploadKey(item.company, item.itemRef),
+      item,
+    ]),
   );
   const creates: InventoryUploadRow[] = [];
   const updates: {
@@ -341,10 +345,19 @@ export async function syncInventoryUploadRows(
     closingQty: number;
     mode: "replace";
     sellingPrice: number;
+    company: string;
   }[] = [];
+  const errors: string[] = [];
 
   for (const row of rows) {
-    const current = existingByRef.get(row.itemRef);
+    const resolved = resolveUploadRowCompany(row, companies, forcedCompany);
+    if (!resolved.company) {
+      errors.push(resolved.error);
+      continue;
+    }
+    const current = existingByKey.get(
+      existingUploadKey(resolved.company._id, row.itemRef),
+    );
     if (!current) {
       creates.push(row);
       continue;
@@ -360,6 +373,7 @@ export async function syncInventoryUploadRows(
       closingQty: row.addFlag === "R" ? row.closingQty : previous + row.closingQty,
       mode: "replace",
       sellingPrice: row.sellingPrice,
+      company: resolved.company._id,
     });
   }
 
@@ -368,6 +382,15 @@ export async function syncInventoryUploadRows(
     await updateInventoryQuantities(updates);
     updated = updates.length;
   }
-  const created = await addInventoryUploadRows(creates, groups, companies);
-  return { added: created.added, updated, errors: created.errors };
+  const created = await addInventoryUploadRows(
+    creates,
+    groups,
+    companies,
+    forcedCompany,
+  );
+  return {
+    added: created.added,
+    updated,
+    errors: [...errors, ...created.errors],
+  };
 }

@@ -236,7 +236,11 @@ export function InventoryView({
               {exporting ? "Exporting…" : "Export"}
             </SecondaryButton>
             <Link
-              href="/admin/inventory/new?mode=bulk"
+              href={
+                companyKey
+                  ? `/admin/inventory/new?mode=bulk&company=${companyKey}`
+                  : "/admin/inventory/new?mode=bulk"
+              }
               className="inline-flex min-h-10 items-center rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-[#f7f5f0]"
             >
               Bulk upload

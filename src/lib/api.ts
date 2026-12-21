@@ -1641,6 +1641,7 @@ export interface ExistingInventoryItem {
   amountInCartons?: number;
   amountInUnits?: number;
   sellingPrice?: number;
+  company?: string;
 }
 
 function asExistingInventoryItems(data: unknown): ExistingInventoryItem[] {
@@ -1667,6 +1668,7 @@ function asExistingInventoryItems(data: unknown): ExistingInventoryItem[] {
       amountInCartons: asNum(o.amountInCartons),
       amountInUnits: asNum(o.amountInUnits),
       sellingPrice: asNum(o.sellingPrice),
+      company: o.company ? String(o.company) : undefined,
     });
   }
   return items;
@@ -1728,7 +1730,10 @@ async function lookupInventoryByItemRefs(itemRefs: string[]) {
   return items;
 }
 
-export async function checkProductsByItemRefs(itemRefs: string[]) {
+export async function checkProductsByItemRefs(
+  itemRefs: string[],
+  companyId?: string,
+) {
   const unique = [
     ...new Set(itemRefs.map(normalizeItemRef).filter(Boolean)),
   ];
@@ -1736,11 +1741,15 @@ export async function checkProductsByItemRefs(itemRefs: string[]) {
 
   const products: ExistingInventoryItem[] = [];
   const chunkSize = 100;
+  const company = String(companyId || "").trim();
   for (let i = 0; i < unique.length; i += chunkSize) {
     const chunk = unique.slice(i, i + chunkSize);
     const data = await request<unknown>("/admin/product/checkByItemRefs", {
       method: "POST",
-      body: JSON.stringify({ itemRefs: chunk }),
+      body: JSON.stringify({
+        itemRefs: chunk,
+        ...(company ? { companyId: company } : {}),
+      }),
     });
     products.push(...asExistingInventoryItems(data));
   }
@@ -4566,11 +4575,16 @@ export const updateInventoryQuantities = (
     closingQty: number;
     mode?: "append" | "replace";
     sellingPrice?: number;
+    company?: string;
   }[],
+  companyId?: string,
 ) =>
   request<unknown>("/admin/product/updateQuantities", {
     method: "POST",
-    body: JSON.stringify({ updates }),
+    body: JSON.stringify({
+      updates,
+      ...(companyId ? { companyId } : {}),
+    }),
   });
 
 // —— Payments ——

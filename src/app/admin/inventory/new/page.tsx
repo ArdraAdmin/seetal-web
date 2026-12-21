@@ -50,7 +50,11 @@ function AddProductView() {
           Bulk upload
         </Link>
       </div>
-      {bulk ? <InventoryBulkUpload /> : <ProductForm companyKey={companyKey} />}
+      {bulk ? (
+        <InventoryBulkUpload companyKey={companyKey} />
+      ) : (
+        <ProductForm companyKey={companyKey} />
+      )}
     </div>
   );
 }
