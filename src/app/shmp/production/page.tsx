@@ -12,7 +12,7 @@ import { ensureOrderDispatch } from "@/lib/shmp-order-board";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import {
   cartonProgressLabel,
-  isShmpOrderPath,
+  isShmpBoardInvoice,
   orderMatchesQuery,
   orderSection,
   orderStoreName,
@@ -100,7 +100,7 @@ export default function ShmpProductionPage() {
     () =>
       orders.filter(
         (order) =>
-          isShmpOrderPath(order.tempOrderInvoiceNo) &&
+          isShmpBoardInvoice(order.tempOrderInvoiceNo) &&
           orderSection(order) !== "delivered" &&
           orderSection(order) !== "cancelled" &&
           orderMatchesQuery(order, orderQuery),

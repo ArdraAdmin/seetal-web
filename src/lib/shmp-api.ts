@@ -1,7 +1,7 @@
 import { describeApiError } from "./api-error-message";
 import { getStoredAuth } from "./auth";
 import { noteRejectedSession } from "./session";
-import { isShmpOrderPath } from "./shmp-orders";
+import { isShmpBoardInvoice } from "./shmp-orders";
 import type { ShmpProductionLog } from "./shmp-production";
 import type { ProductArtworkFile } from "./types";
 
@@ -756,7 +756,7 @@ export const shmpOrders = async (params?: Record<string, string>) => {
   const data = await shmpRequest(qs ? `/orders?${qs}` : "/orders");
   if (!Array.isArray(data)) return [];
   return data.filter((row) =>
-    isShmpOrderPath(
+    isShmpBoardInvoice(
       row && typeof row === "object"
         ? (row as { tempOrderInvoiceNo?: unknown }).tempOrderInvoiceNo
         : "",

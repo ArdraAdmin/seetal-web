@@ -25,7 +25,7 @@ import {
 import { canDownloadShmpInvoice, canSeeShmpOrderValue } from "@/lib/shmp-permissions";
 import {
   cartonProgressLabel,
-  isShmpOrderPath,
+  isShmpBoardInvoice,
   orderMatchesQuery,
   orderPayableAmount,
   orderSection,
@@ -142,7 +142,7 @@ function ShmpOrdersPage() {
   }
 
   const shmpPathOrders = useMemo(
-    () => orders.filter((order) => isShmpOrderPath(order.tempOrderInvoiceNo)),
+    () => orders.filter((order) => isShmpBoardInvoice(order.tempOrderInvoiceNo)),
     [orders],
   );
 

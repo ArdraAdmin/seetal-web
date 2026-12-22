@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   cartonProgressLabel,
   dispatchFromLines,
+  isShmpBoardInvoice,
   isShmpOrderPath,
   orderMatchesQuery,
   orderPayableAmount,
@@ -30,6 +31,19 @@ describe("isShmpOrderPath", () => {
     assert.equal(isShmpOrderPath("STL/Nikesh/0001"), false);
     assert.equal(isShmpOrderPath("SH Lakshmi/Akshay/0004"), false);
     assert.equal(isShmpOrderPath(""), false);
+  });
+});
+
+describe("isShmpBoardInvoice", () => {
+  it("lists SHMP paths and the two restored Lav Sales invoices", () => {
+    assert.equal(isShmpBoardInvoice("SHMP/Lav Sales/0008"), true);
+    assert.equal(isShmpBoardInvoice("Sarvah/Lav Sales/0002"), true);
+    assert.equal(isShmpBoardInvoice("Sarvah/Lav Sales/0003"), true);
+    assert.equal(isShmpBoardInvoice("  Sarvah/Lav Sales/0002  "), true);
+    assert.equal(isShmpBoardInvoice("Sarvah/Nikesh/0111"), false);
+    assert.equal(isShmpBoardInvoice("Sarvah/Lav Sales/0001"), false);
+    assert.equal(isShmpBoardInvoice("STL/Nikesh/0001"), false);
+    assert.equal(isShmpBoardInvoice(""), false);
   });
 });
 

@@ -263,6 +263,22 @@ export function isShmpOrderPath(invoiceNo: unknown) {
   return /^shmp\//i.test(String(invoiceNo || "").trim());
 }
 
+/**
+ * These two Lav Sales jobs were numbered on the Sarvah path, then packed on
+ * SHMP. Keep the stored invoice numbers and still list them on the board.
+ */
+const RESTORED_SHMP_BOARD_INVOICES = new Set([
+  "sarvah/lav sales/0002",
+  "sarvah/lav sales/0003",
+]);
+
+/** SHMP Orders and Production lists: SHMP paths, plus the two restored invoices. */
+export function isShmpBoardInvoice(invoiceNo: unknown) {
+  const value = String(invoiceNo || "").trim();
+  if (isShmpOrderPath(value)) return true;
+  return RESTORED_SHMP_BOARD_INVOICES.has(value.toLowerCase());
+}
+
 export function orderMatchesQuery(
   order: {
     _id?: string;
