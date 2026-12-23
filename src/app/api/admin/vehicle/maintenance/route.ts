@@ -7,6 +7,7 @@ import {
 import { deleteVehicleFiles, saveVehicleFile } from "@/lib/server/vehicle-files";
 import { formText, readInvoiceUpload } from "@/lib/server/vehicle-uploads";
 import { parseMaintenanceFields } from "@/lib/vehicle-records";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -72,6 +73,14 @@ export async function POST(req: Request) {
       invoiceKey: uploaded,
       invoiceFileName: invoice.fileName,
       invoiceContentType: invoice.contentType,
+    });
+    await ingestWebActivity(req, {
+      action: "vehicle_maintenance",
+      method: "POST",
+      path: "/api/admin/vehicle/maintenance",
+      summary: `Added vehicle maintenance · ${fields.title}`,
+      details: { vehicleId, title: fields.title },
+      statusCode: 201,
     });
     return json(item, 201);
   } catch (error) {

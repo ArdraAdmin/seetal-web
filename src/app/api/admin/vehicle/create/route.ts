@@ -7,6 +7,7 @@ import {
 } from "@/lib/server/vehicles";
 import { deleteVehicleFiles, saveFleetPhoto, saveVehicleFile } from "@/lib/server/vehicle-files";
 import { formText, readDocumentUploads, readPhotoUploads } from "@/lib/server/vehicle-uploads";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -81,6 +82,14 @@ export async function POST(req: Request) {
       extras: fields,
       documents,
       photos,
+    });
+    await ingestWebActivity(req, {
+      action: "create_vehicle",
+      method: "POST",
+      path: "/api/admin/vehicle/create",
+      summary: `Created vehicle ${vehicleNumber}`,
+      details: { id, vehicleNumber },
+      statusCode: 201,
     });
     return json({ id }, 201);
   } catch (error) {

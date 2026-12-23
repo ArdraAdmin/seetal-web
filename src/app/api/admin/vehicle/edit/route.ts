@@ -15,6 +15,7 @@ import {
   readDocumentUploads,
   readPhotoUploads,
 } from "@/lib/server/vehicle-uploads";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -44,6 +45,13 @@ async function saveJson(req: Request) {
     const extras = parseVehicleExtras({ ...body, vehicleNumber });
     await updateVehicleRecord(vehicleId, vehicleNumber);
     await updateVehicleExtras(vehicleId, extras);
+    await ingestWebActivity(req, {
+      action: "update_vehicle",
+      method: "POST",
+      path: "/api/admin/vehicle/edit",
+      summary: vehicleNumber ? `Updated vehicle ${vehicleNumber}` : "Updated a vehicle",
+      details: { vehicleId, vehicleNumber },
+    });
     return new Response("Done", { status: 200 });
   } catch (error) {
     if (isVehicleStoreUnconfigured(error)) {
@@ -124,6 +132,13 @@ async function saveForm(req: Request) {
       removeIds: removePhotoIds,
     });
     await deleteVehicleFiles([...removed, ...removedPhotos]);
+    await ingestWebActivity(req, {
+      action: "update_vehicle",
+      method: "POST",
+      path: "/api/admin/vehicle/edit",
+      summary: vehicleNumber ? `Updated vehicle ${vehicleNumber}` : "Updated a vehicle",
+      details: { vehicleId, vehicleNumber },
+    });
     return new Response("Done", { status: 200 });
   } catch (error) {
     try {

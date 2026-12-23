@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   categoriesForUploadCompany,
   existingUploadKey,
+  isShmpUploadCompany,
   matchUploadCompany,
   resolveUploadRowCompany,
   uploadCompanyKey,
@@ -52,6 +53,26 @@ describe("company-scoped inventory upload", () => {
       existingUploadKey("sarvah-1", "SH-SB-55"),
       existingUploadKey("shmp-1", "SH-SB-55"),
     );
+    assert.notEqual(
+      existingUploadKey("sarvah-1", "SH-PJ-3006"),
+      existingUploadKey("stl-1", "SH-PJ-3006"),
+    );
+  });
+
+  it("rejects a selling upload forced onto SHMP", () => {
+    const resolved = resolveUploadRowCompany(row(), companies, companies[2]);
+    assert.equal(resolved.company, null);
+    assert.match(resolved.error, /SHMP inventory is uploaded from SHMP/);
+  });
+
+  it("rejects a selling upload that names SHMP", () => {
+    assert.equal(isShmpUploadCompany(companies[2]), true);
+    const resolved = resolveUploadRowCompany(
+      row({ company: "SHMP" }),
+      companies,
+    );
+    assert.equal(resolved.company, null);
+    assert.match(resolved.error, /SHMP inventory is uploaded from SHMP/);
   });
 
   it("matches categories only for the upload company", () => {

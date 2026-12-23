@@ -73,6 +73,8 @@ describe("custom user access", () => {
     assert.equal(customUserRestrictedPath("/admin/tracking"), true);
     assert.equal(customUserRestrictedPath("/admin/targets"), true);
     assert.equal(customUserRestrictedPath("/admin/permissions"), true);
+    assert.equal(customUserRestrictedPath("/admin/activity-log"), true);
+    assert.equal(customUserRestrictedPath("/shmp/activity-log"), true);
     assert.equal(customUserRestrictedPath("/admin/inventory"), false);
     assert.equal(canCustomUserAccessPath(access.access, "/admin/sales-map"), false);
     assert.equal(canCustomUserAccessPath(access.access, "/admin/tracking"), false);

@@ -30,6 +30,7 @@ import {
   Truck,
   UserSquare,
   UserPlus,
+  ScrollText,
   X,
   ArrowLeftRight,
 } from "lucide-react";
@@ -37,7 +38,7 @@ import { BrandLogo } from "./BrandLogo";
 import { SidebarCountBadge } from "./SidebarCountBadge";
 import { useAuth } from "./AuthProvider";
 import { usePendingTaskCount } from "./usePendingTaskCount";
-import { isLabelChecker, isSupervisor } from "@/lib/auth";
+import { isLabelChecker, isSuperAdminEmail, isSupervisor } from "@/lib/auth";
 import { canSeeBiometricDevices, shmpNavVisible } from "@/lib/shmp-permissions";
 import { canLabelCheckerAccessShmpPath } from "@/lib/label-checker-access";
 import { navItemActive } from "@/lib/nav-active";
@@ -53,6 +54,7 @@ type NavItem = {
   moduleId?: string;
   fieldId?: string;
   fullAdminOnly?: boolean;
+  activityLogOnly?: boolean;
 };
 
 type NavGroup = {
@@ -178,6 +180,16 @@ const NAV: NavEntry[] = [
       fullAdminOnly: true,
     },
   },
+  {
+    kind: "link",
+    item: {
+      href: "/shmp/activity-log",
+      label: "Activity log",
+      icon: ScrollText,
+      match: ["/shmp/activity-log"],
+      activityLogOnly: true,
+    },
+  },
   { kind: "link", item: { href: "/shmp/categories", label: "Categories", icon: Folders, moduleId: "categories" } },
   { kind: "link", item: { href: "/shmp/settings", label: "Settings", icon: Settings, moduleId: "settings" } },
 ];
@@ -250,6 +262,9 @@ export function ShmpShell({ children }: { children: React.ReactNode }) {
   const labelChecker = isLabelChecker(user);
 
   function itemVisible(item: NavItem) {
+    if (item.activityLogOnly) {
+      return isSuperAdminEmail(user?.email);
+    }
     if (item.fullAdminOnly) {
       return user?.role === "Admin" && !user.customAccess;
     }

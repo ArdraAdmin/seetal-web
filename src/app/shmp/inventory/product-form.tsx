@@ -5,7 +5,6 @@ import { companyLabel, type CompanyRecord } from "@/lib/api";
 import type { CategoryGroup } from "@/lib/categories";
 import {
   baseItemCodeOf,
-  isStlCompanyLabel,
   SHMP_OWN_SOURCE,
   shmpPackagingItems,
   type PackagingItemRecord,
@@ -577,7 +576,7 @@ function packingCountOrZero(value: string, label: string) {
 export function buildPayload(
   form: ProductFormState,
   groups: CategoryGroup[],
-  options?: { requireSellingPriceUnit?: boolean },
+  options?: { requireSellingPriceUnit?: boolean; companyId?: string },
 ): BuiltInventoryPayload {
   const category = resolveShmpInventoryCategory(
     form.category,
@@ -585,7 +584,8 @@ export function buildPayload(
     groups,
   );
   if (!category.ok) return category;
-  if (!form.company) return { ok: false, error: "Select a company" };
+  const companyId = String(options?.companyId || form.company || "").trim();
+  if (!companyId) return { ok: false, error: "SHMP company was not found" };
   if (!form.itemRef.trim()) return { ok: false, error: "Item code is required" };
   if (!form.itemName.trim()) return { ok: false, error: "Item name is required" };
   if (!normalizeShmpUnit(form.unit)) {
@@ -656,8 +656,8 @@ export function buildPayload(
       barcode: form.barCode.trim(),
       shmpMasterCategory: category.shmpMasterCategory,
       shmpCategoryId: category.shmpCategoryId,
-      company: form.company,
-      companyId: form.company,
+      company: companyId,
+      companyId,
       unit: normalizeShmpUnit(form.unit),
       unitRatioKind: form.unitRatioKind,
       unitRatioValue,
@@ -692,7 +692,6 @@ export function ProductFields({
   companies,
   stores,
   loadingCategories,
-  loadingCompanies,
 }: {
   form: ProductFormState;
   setForm: Dispatch<SetStateAction<ProductFormState>>;
@@ -700,7 +699,7 @@ export function ProductFields({
   companies: CompanyRecord[];
   stores: ShmpStore[];
   loadingCategories: boolean;
-  loadingCompanies: boolean;
+  loadingCompanies?: boolean;
 }) {
   const { user } = useAuth();
   const showPrice = portalFieldVisible(user?.customAccess, "shmp", "inventory", "selling-price");
@@ -708,9 +707,19 @@ export function ProductFields({
   const [packagingItems, setPackagingItems] = useState<PackagingItemRecord[]>([]);
   const [packagingLoading, setPackagingLoading] = useState(false);
   const [packagingError, setPackagingError] = useState<string | null>(null);
+  const formCompanies = useMemo(
+    () =>
+      companies.filter((company) => {
+        const token = `${company.prefix || ""} ${company.name || ""}`
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "");
+        return token.includes("shmp") && !token.includes("sarvah");
+      }),
+    [companies],
+  );
 
   useEffect(() => {
-    const companyId = form.company;
+    const companyId = formCompanies[0]?._id || "";
     if (!companyId) {
       setPackagingItems([]);
       setPackagingError(null);
@@ -738,7 +747,7 @@ export function ProductFields({
     return () => {
       cancelled = true;
     };
-  }, [form.company]);
+  }, [formCompanies]);
   const selectedGroup = useMemo(
     () =>
       groups.find(
@@ -757,11 +766,6 @@ export function ProductFields({
           String(a.subCategory || "").localeCompare(String(b.subCategory || "")),
         ),
     [selectedGroup],
-  );
-
-  const formCompanies = useMemo(
-    () => companies.filter((company) => !isStlCompanyLabel(company)),
-    [companies],
   );
 
   return (
@@ -852,22 +856,13 @@ export function ProductFields({
         <SelectField
           label="Company"
           required
-          disabled={loadingCompanies}
-          value={form.company}
-          onChange={(value) => setForm((prev) => ({ ...prev, company: value }))}
+          disabled
+          value={formCompanies[0]?._id || form.company}
+          onChange={() => undefined}
         >
-          <option value="">
-            {loadingCompanies ? "Loading companies…" : "Select company"}
+          <option value={formCompanies[0]?._id || form.company}>
+            {formCompanies[0] ? companyLabel(formCompanies[0]) : "SHMP"}
           </option>
-          {form.company &&
-          !formCompanies.some((company) => company._id === form.company) ? (
-            <option value={form.company}>Current company</option>
-          ) : null}
-          {formCompanies.map((company) => (
-            <option key={company._id} value={company._id}>
-              {companyLabel(company)}
-            </option>
-          ))}
         </SelectField>
         <SelectField
           label="Unit"

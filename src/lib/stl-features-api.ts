@@ -25,6 +25,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   if (!isFormData && !headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
   }
+  headers.set("x-stl-client", "web");
   const user = getStoredAuth();
   const sentToken = Boolean(user?.token);
   if (user?.token) {
@@ -1263,6 +1264,7 @@ async function siteJson<T>(path: string, options: RequestInit = {}): Promise<T> 
   if (!headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
   }
+  headers.set("x-stl-client", "web");
   const user = getStoredAuth();
   const sentToken = Boolean(user?.token);
   if (user?.token) {

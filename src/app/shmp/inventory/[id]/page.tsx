@@ -26,6 +26,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { portalFieldVisible } from "@/lib/custom-users";
 import { shmpActionOn } from "@/lib/shmp-permissions";
 import { salesMoney } from "@/lib/sales";
+import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import {
   baseItemCodeOf,
   shmpDeleteInventory,
@@ -184,6 +185,7 @@ function InventoryItemDetail() {
     if (!editForm) return;
     const payload = buildPayload(editForm, groups, {
       requireSellingPriceUnit: showPrice,
+      companyId: resolveSalesCompanyByKey("shmp", companies)?.id || "",
     });
     if (!payload.ok) {
       toast(payload.error, "info");

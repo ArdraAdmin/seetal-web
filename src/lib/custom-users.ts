@@ -778,7 +778,9 @@ export function customUserRestrictedPath(pathname: string) {
     prefixHit(pathname, "/admin/permissions") ||
     prefixHit(pathname, "/admin/targets") ||
     prefixHit(pathname, "/admin/sales-map") ||
-    prefixHit(pathname, "/admin/tracking")
+    prefixHit(pathname, "/admin/tracking") ||
+    prefixHit(pathname, "/admin/activity-log") ||
+    prefixHit(pathname, "/shmp/activity-log")
   );
 }
 

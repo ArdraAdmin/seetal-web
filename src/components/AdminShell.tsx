@@ -29,6 +29,7 @@ import {
   UserSquare,
   UserPlus,
   Warehouse,
+  ScrollText,
   X,
 } from "lucide-react";
 import { BrandLogo } from "./BrandLogo";
@@ -82,6 +83,8 @@ type NavItem = {
   trackingOnly?: boolean;
   /** Super admins who own module permissions. */
   lavOnly?: boolean;
+  /** Activity log — the two super-admin emails only. */
+  activityLogOnly?: boolean;
   /** Hidden from custom users. Full admins only. */
   fullAdminOnly?: boolean;
 };
@@ -225,6 +228,16 @@ const NAV: NavEntry[] = [
       fullAdminOnly: true,
     },
   },
+  {
+    kind: "link",
+    item: {
+      href: "/admin/activity-log",
+      label: "Activity log",
+      icon: ScrollText,
+      match: ["/admin/activity-log"],
+      activityLogOnly: true,
+    },
+  },
   { kind: "link", item: { href: "/admin/grv", label: "GRV management", icon: RotateCcw, moduleId: "grv" } },
   {
     kind: "group",
@@ -333,6 +346,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         item.trackingOnly ||
         item.superAdminOnly ||
         item.lavOnly ||
+        item.activityLogOnly ||
         !item.moduleId ||
         !salesHasExtraModule(user, item.moduleId)
       ) {
@@ -365,6 +379,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     if (item.trackingOnly) return canSeeTracking;
     if (item.superAdminOnly) return isSuperAdmin(user);
     if (item.lavOnly) return isOwnerAdmin;
+    if (item.activityLogOnly) return isOwnerAdmin;
     return true;
   }
 

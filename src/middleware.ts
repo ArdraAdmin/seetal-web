@@ -27,6 +27,7 @@ import {
   normalizeEnvironments,
 } from "@/lib/environment";
 import { salesCanOpenAdminPath } from "@/lib/sales-extra-modules";
+import { activityLogHome, canViewActivityLog, isActivityLogPath } from "@/lib/activity-log";
 
 const API_ORIGIN = (
   process.env.NEXT_PUBLIC_API_BASE ?? "https://stl-api-testing.herokuapp.com"
@@ -113,6 +114,14 @@ export async function middleware(request: NextRequest) {
       ? readCustomAccess(session.customAccess)
       : null;
   const customUser = session?.customUser === true || Boolean(customAccess);
+
+  if (isActivityLogPath(pathname) && !canViewActivityLog(session)) {
+    const url = request.nextUrl.clone();
+    url.pathname = authed ? activityLogHome(pathname) : "/login";
+    url.search = "";
+    if (!authed) url.searchParams.set("next", pathname);
+    return finish(NextResponse.redirect(url));
+  }
 
   if (pathname.startsWith("/admin")) {
     if (authed && role === "Sales") {

@@ -1034,6 +1034,7 @@ function authHeaders(req: Request) {
     headers.set("Authorization", auth);
     headers.set("auth-token", auth);
   }
+  headers.set("x-stl-client", "web");
   return headers;
 }
 
@@ -1276,6 +1277,7 @@ export async function proxySaveStoreEid(req: Request, form: FormData): Promise<R
     headers.set("Authorization", auth);
     headers.set("auth-token", auth);
   }
+  headers.set("x-stl-client", "web");
   const res = await fetch(
     `${REMOTE_API}/admin/edit/storeEid/${encodeURIComponent(storeId)}`,
     { method: "POST", headers, body: form },

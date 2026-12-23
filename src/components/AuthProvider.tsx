@@ -13,6 +13,7 @@ import {
   ApiError,
   fetchCurrentUser,
   login as apiLogin,
+  logoutRemote,
   verifyLoginOtp as apiVerifyLoginOtp,
   type LoginOtpChallenge,
 } from "@/lib/api";
@@ -226,6 +227,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [router, user]);
 
   const logout = useCallback(() => {
+    void logoutRemote();
     setUser(null);
     setEnvironment(null);
     endClientSession();

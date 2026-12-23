@@ -200,6 +200,7 @@ export function ShmpCatalogueScreen({
     e.preventDefault();
     const payload = buildPayload(addForm, groups, {
       requireSellingPriceUnit: showPrice,
+      companyId: shmpCompanyId,
     });
     if (!payload.ok) {
       toast(payload.error, "info");

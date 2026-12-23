@@ -3,6 +3,7 @@ import {
   isDatabaseNotConfigured,
   proxyChangePassword,
 } from "@/lib/server/password";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -21,6 +22,12 @@ export async function POST(req: Request) {
       currentPassword: body.currentPassword,
       newPassword: body.newPassword,
       confirmPassword: body.confirmPassword,
+    });
+    await ingestWebActivity(req, {
+      action: "change_password",
+      method: "POST",
+      path: "/user/changePassword",
+      summary: "Changed password",
     });
     return new Response("Password updated", { status: 200 });
   } catch (error) {

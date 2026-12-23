@@ -4,6 +4,7 @@ import {
   setStoreOrderBlocked,
   storeError,
 } from "@/lib/server/stores";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -34,7 +35,15 @@ export async function POST(req: Request) {
     // The store API is unreachable. Save through the database instead.
   }
   try {
-    return Response.json(await setStoreOrderBlocked(token, body));
+    const result = await setStoreOrderBlocked(token, body);
+    await ingestWebActivity(req, {
+      action: "block_store",
+      method: "POST",
+      path: "/api/admin/stores/block",
+      summary: "Updated store order blocking",
+      details: body,
+    });
+    return Response.json(result);
   } catch (error) {
     if (isStoreDbUnconfigured(error)) {
       return new Response("Unable to update store", { status: 503 });

@@ -3,6 +3,7 @@ import {
   setPortalLeaveEntitlements,
 } from "@/lib/server/leave-entitlements";
 import { isDatabaseNotConfigured } from "@/lib/server/mongo";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -50,6 +51,17 @@ export async function POST(req: Request) {
       userIds: Array.isArray(body.userIds) ? body.userIds : [],
       annualLeaveDays: Number(body.annualLeaveDays),
       sickLeaveDays: Number(body.sickLeaveDays),
+    });
+    await ingestWebActivity(req, {
+      action: "update_leave_entitlements",
+      method: "POST",
+      path: "/api/admin/leave-entitlements",
+      summary: "Updated leave entitlements",
+      details: {
+        userIds: Array.isArray(body.userIds) ? body.userIds : [],
+        annualLeaveDays: body.annualLeaveDays,
+        sickLeaveDays: body.sickLeaveDays,
+      },
     });
     return json(result);
   } catch (error) {

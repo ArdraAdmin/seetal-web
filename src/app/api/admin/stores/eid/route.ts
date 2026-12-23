@@ -7,6 +7,7 @@ import {
   saveStoreEid,
   storeError,
 } from "@/lib/server/stores";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -82,6 +83,16 @@ export async function POST(req: Request) {
       eidNumber: typeof eidNumber === "string" ? eidNumber : "",
       isTemp,
       file,
+    });
+    await ingestWebActivity(req, {
+      action: "update_store_eid",
+      method: "POST",
+      path: "/api/admin/stores/eid",
+      summary: "Updated a store Emirates ID",
+      details: {
+        storeId: typeof storeId === "string" ? storeId : "",
+        hasFile: Boolean(file),
+      },
     });
     return Response.json({ ok: true });
   } catch (error) {

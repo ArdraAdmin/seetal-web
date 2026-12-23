@@ -3,6 +3,7 @@ import {
   readSundayDeliveryForUser,
   writeSundayDelivery,
 } from "@/lib/server/sunday-delivery";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -36,6 +37,13 @@ export async function PUT(req: Request) {
       tokenFrom(req),
       body.sundayDelivery === true,
     );
+    await ingestWebActivity(req, {
+      action: "sunday_delivery",
+      method: "PUT",
+      path: "/api/warehouse/sunday-delivery",
+      summary: sundayDelivery ? "Enabled Sunday delivery" : "Disabled Sunday delivery",
+      details: { sundayDelivery },
+    });
     return Response.json({ sundayDelivery });
   } catch (error) {
     const { message, status } = errorStatus(error);

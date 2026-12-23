@@ -1,5 +1,6 @@
 import {
   addProductManual,
+  checkProductsByItemRefs,
   updateInventoryQuantities,
   type CompanyRecord,
   type ExistingInventoryItem,
@@ -324,6 +325,27 @@ export async function addInventoryUploadRows(
   }
 
   return { added, errors };
+}
+
+export async function lookupExistingUploadItems(
+  rows: InventoryUploadRow[],
+  companies: CompanyRecord[],
+  forcedCompany?: CompanyRecord | null,
+) {
+  const refsByCompany = new Map<string, string[]>();
+  for (const row of rows) {
+    const resolved = resolveUploadRowCompany(row, companies, forcedCompany);
+    if (!resolved.company) continue;
+    const companyId = resolved.company._id;
+    const refs = refsByCompany.get(companyId) || [];
+    refs.push(row.itemRef);
+    refsByCompany.set(companyId, refs);
+  }
+  const existing: ExistingInventoryItem[] = [];
+  for (const [companyId, itemRefs] of refsByCompany) {
+    existing.push(...(await checkProductsByItemRefs(itemRefs, companyId)));
+  }
+  return existing;
 }
 
 export async function syncInventoryUploadRows(

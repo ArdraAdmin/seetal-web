@@ -3,6 +3,7 @@ import {
   isDatabaseNotConfigured,
   proxyDeleteUser,
 } from "@/lib/server/profiles";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -15,6 +16,13 @@ export async function POST(req: Request) {
     await deleteSalesOrWarehouseProfile({
       token,
       userId: body.userId,
+    });
+    await ingestWebActivity(req, {
+      action: "delete_user",
+      method: "POST",
+      path: "/api/admin/profiles/delete",
+      summary: body.userId ? `Deleted user ${body.userId}` : "Deleted a user",
+      details: { userId: body.userId },
     });
     return new Response("Successfully removed", { status: 200 });
   } catch (error) {

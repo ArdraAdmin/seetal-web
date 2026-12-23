@@ -3,6 +3,7 @@ import {
   removeDuplicateStores,
   storeError,
 } from "@/lib/server/stores";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -10,7 +11,14 @@ export async function POST(req: Request) {
   const token =
     req.headers.get("authorization") || req.headers.get("Authorization");
   try {
-    return Response.json(await removeDuplicateStores(token));
+    const result = await removeDuplicateStores(token);
+    await ingestWebActivity(req, {
+      action: "dedupe_stores",
+      method: "POST",
+      path: "/api/admin/stores/dedupe",
+      summary: "Removed duplicate stores",
+    });
+    return Response.json(result);
   } catch (error) {
     if (isStoreDbUnconfigured(error)) {
       return new Response(

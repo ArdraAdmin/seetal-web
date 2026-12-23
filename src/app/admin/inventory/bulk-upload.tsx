@@ -3,7 +3,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import {
-  checkProductsByItemRefs,
   existingItemLabel,
   getCategories,
   getCompanies,
@@ -20,6 +19,7 @@ import {
 } from "@/lib/categories";
 import {
   addInventoryUploadRows,
+  lookupExistingUploadItems,
   matchUploadCompany,
   parseInventoryUploadFile,
   syncInventoryUploadRows,
@@ -30,6 +30,7 @@ import {
   inventoryCompanyLabel,
   type InventoryCompanyKey,
 } from "@/lib/inventory-companies";
+import { existingUploadKey } from "@/lib/inventory-upload-scope";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import { useToast } from "@/components/Toast";
 import { Card, PrimaryButton, SecondaryButton } from "@/components/ui";
@@ -158,11 +159,15 @@ export function InventoryBulkUpload({
     try {
       let updatedCount = 0;
       if (options.updateExisting && existingItems.length > 0) {
-        const byRef = new Map(
-          pendingTable.rows.map((row) => [row.itemRef, row]),
+        const byKey = new Map(
+          pendingTable.rows.map((row) => {
+            const company =
+              forcedCompany || matchUploadCompany(row.company, companies);
+            return [existingUploadKey(company?._id, row.itemRef), row] as const;
+          }),
         );
         const updates = existingItems
-          .map((item) => byRef.get(item.itemRef))
+          .map((item) => byKey.get(existingUploadKey(item.company, item.itemRef)))
           .filter((row): row is InventoryUploadRow => Boolean(row))
           .map((row) => {
             const company =
@@ -246,9 +251,10 @@ export function InventoryBulkUpload({
         toast("The file has no product rows.", "error");
         return;
       }
-      const existing = await checkProductsByItemRefs(
-        table.rows.map((row) => row.itemRef),
-        forcedCompany?._id,
+      const existing = await lookupExistingUploadItems(
+        table.rows,
+        companies,
+        forcedCompany,
       );
       const created = await syncInventoryUploadRows(
         table.rows,
@@ -364,7 +370,7 @@ export function InventoryBulkUpload({
             </p>
             <ul className="mt-3 max-h-48 space-y-1 overflow-auto text-sm">
               {preview.map((item) => (
-                <li key={item.itemRef}>{existingItemLabel(item)}</li>
+                <li key={`${item.company || ""}:${item.itemRef}`}>{existingItemLabel(item)}</li>
               ))}
             </ul>
             {remaining > 0 ? (

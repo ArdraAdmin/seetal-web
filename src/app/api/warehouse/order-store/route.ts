@@ -4,6 +4,7 @@ import {
   proxyChangeOrderStore,
   storeError,
 } from "@/lib/server/stores";
+import { ingestWebActivity } from "@/lib/server/activity-log";
 
 export const runtime = "nodejs";
 
@@ -16,9 +17,15 @@ export async function POST(req: Request) {
     userId?: string;
   };
   try {
-    return Response.json(
-      await changeOrderStore(token, body.orderId, body.storeId),
-    );
+    const result = await changeOrderStore(token, body.orderId, body.storeId);
+    await ingestWebActivity(req, {
+      action: "change_order_store",
+      method: "POST",
+      path: "/api/warehouse/order-store",
+      summary: "Changed the store on an order",
+      details: { orderId: body.orderId, storeId: body.storeId },
+    });
+    return Response.json(result);
   } catch (error) {
     if (isStoreDbUnconfigured(error)) {
       return proxyChangeOrderStore(req, body);

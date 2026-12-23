@@ -28,6 +28,7 @@ async function shmpRequest<T>(
   if (isFormData) {
     delete headers["Content-Type"];
   }
+  headers["x-stl-client"] = "web";
   if (user?.token) {
     headers.Authorization = user.token;
     headers["auth-token"] = user.token;

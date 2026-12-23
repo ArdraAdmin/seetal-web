@@ -106,7 +106,11 @@ export async function proxyChangePassword(
   headers.set("Content-Type", "application/json");
   const auth =
     req.headers.get("authorization") || req.headers.get("Authorization");
-  if (auth) headers.set("Authorization", auth);
+  if (auth) {
+    headers.set("Authorization", auth);
+    headers.set("auth-token", auth);
+  }
+  headers.set("x-stl-client", "web");
 
   const res = await fetch(`${REMOTE_API}/user/changePassword`, {
     method: "POST",

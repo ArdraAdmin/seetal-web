@@ -63,6 +63,18 @@ export function categoriesForUploadCompany(
     .filter((group) => group.items.length > 0);
 }
 
+export function isShmpUploadCompany(company: UploadCompanyRecord | null) {
+  if (!company) return false;
+  const tokens = [company.name, company.prefix]
+    .map((value) =>
+      String(value || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, ""),
+    )
+    .filter(Boolean);
+  return tokens.some((token) => token.includes("shmp") && !token.includes("sarvah"));
+}
+
 export function uploadCompanyKey(company: UploadCompanyRecord | null) {
   if (!company) return null;
   const tokens = [company.name, company.prefix]
@@ -101,6 +113,12 @@ export function resolveUploadRowCompany(
   forcedCompany?: UploadCompanyRecord | null,
 ) {
   if (forcedCompany) {
+    if (isShmpUploadCompany(forcedCompany)) {
+      return {
+        company: null,
+        error: `${row.itemRef}: SHMP inventory is uploaded from SHMP`,
+      };
+    }
     if (row.company.trim()) {
       const named = matchUploadCompany(row.company, companies);
       if (named && named._id !== forcedCompany._id) {
@@ -117,6 +135,12 @@ export function resolveUploadRowCompany(
     return {
       company: null,
       error: `${row.itemRef}: company not found — ${row.company || "(blank)"}`,
+    };
+  }
+  if (isShmpUploadCompany(company)) {
+    return {
+      company: null,
+      error: `${row.itemRef}: SHMP inventory is uploaded from SHMP`,
     };
   }
   return { company, error: "" };

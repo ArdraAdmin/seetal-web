@@ -121,6 +121,7 @@ async function requestRaw(
   if (!isFormData && !headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
   }
+  headers.set("x-stl-client", "web");
   let sentToken = false;
   if (auth) {
     const user = getStoredAuth();
@@ -150,7 +151,7 @@ async function requestRaw(
   return { body, headers: res.headers, ok: res.ok, status: res.status };
 }
 
-async function request<T>(
+export async function request<T>(
   path: string,
   options: RequestInit = {},
   auth = true,
@@ -175,6 +176,7 @@ async function siteRequest<T>(
   if (!isFormData && !headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
   }
+  headers.set("x-stl-client", "web");
   const user = getStoredAuth();
   const sentToken = Boolean(user?.token);
   if (user?.token) {
@@ -384,6 +386,14 @@ async function authUserFromLoginResponse(
     throw new ApiError("Login succeeded but no token was returned", 400);
   }
   return authUserFromPayload(data, fallbackEmail, token);
+}
+
+export async function logoutRemote(): Promise<void> {
+  try {
+    await request("/user/logout", { method: "POST" });
+  } catch {
+    // Sign-out still continues if the activity record cannot be saved.
+  }
 }
 
 export async function login(
@@ -742,6 +752,7 @@ export const addVehicleMaintenance = (
 
 async function fetchFleetFile(path: string): Promise<Blob> {
   const headers = new Headers();
+  headers.set("x-stl-client", "web");
   const user = getStoredAuth();
   const sentToken = Boolean(user?.token);
   if (user?.token) {
@@ -1075,6 +1086,7 @@ export async function openAdminStoreDocument(
 
 export async function openAdminStoreEidFile(storeId: string) {
   const headers = new Headers();
+  headers.set("x-stl-client", "web");
   const user = getStoredAuth();
   const sentToken = Boolean(user?.token);
   if (user?.token) {
@@ -1739,16 +1751,20 @@ export async function checkProductsByItemRefs(
   ];
   if (unique.length === 0) return [] as ExistingInventoryItem[];
 
+  const company = String(companyId || "").trim();
+  if (!company) {
+    throw new Error("Company is required to check this inventory");
+  }
+
   const products: ExistingInventoryItem[] = [];
   const chunkSize = 100;
-  const company = String(companyId || "").trim();
   for (let i = 0; i < unique.length; i += chunkSize) {
     const chunk = unique.slice(i, i + chunkSize);
     const data = await request<unknown>("/admin/product/checkByItemRefs", {
       method: "POST",
       body: JSON.stringify({
         itemRefs: chunk,
-        ...(company ? { companyId: company } : {}),
+        companyId: company,
       }),
     });
     products.push(...asExistingInventoryItems(data));
@@ -1776,6 +1792,7 @@ async function authorizedFetch(path: string, options: RequestInit) {
   if (!isFormData && !headers.has("Content-Type") && options.body) {
     headers.set("Content-Type", "application/json");
   }
+  headers.set("x-stl-client", "web");
   const user = getStoredAuth();
   const sentToken = Boolean(user?.token);
   if (user?.token) {
@@ -2644,6 +2661,7 @@ const LIST_FILE_NAMES: Record<WarehouseActionTag, string> = {
 
 export async function downloadWarehouseActionSheet(tag: WarehouseActionTag) {
   const headers = new Headers();
+  headers.set("x-stl-client", "web");
   const user = getStoredAuth();
   const sentToken = Boolean(user?.token);
   if (user?.token) {
