@@ -10,6 +10,7 @@ import {
 } from "@/lib/api";
 import { onSalesAccessChange } from "@/lib/sales-company";
 import { loadSalesWorkspace } from "@/lib/sales-selected-company";
+import { shouldSearchProductsOnKey } from "@/lib/product-picker-search";
 import { isShmpMyProductsItem } from "@/lib/shmp-sales-inventory";
 import {
   MyProductsBadge,
@@ -139,21 +140,28 @@ export function SalesOrderProductPicker({
           />
         </div>
       ) : null}
-      <form
-        className="mt-3 flex flex-wrap items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void load(1, query.trim());
-        }}
-      >
+      <div className="mt-3 flex flex-wrap items-center gap-2">
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(event) => {
+            if (!shouldSearchProductsOnKey(event.key)) return;
+            // This picker sits inside the order save form. Enter must search
+            // the list here, not submit that form.
+            event.preventDefault();
+            event.stopPropagation();
+            void load(1, query.trim());
+          }}
           placeholder="Search by name, item code, or barcode"
+          aria-label="Search by name, item code, or barcode"
           className="h-11 min-w-0 w-full flex-1 rounded-xl border border-line bg-white px-3 text-sm text-ink outline-none focus:border-brand focus:ring-1 focus:ring-brand sm:min-w-[220px]"
         />
-        <PrimaryButton type="submit" disabled={loading}>
+        <PrimaryButton
+          type="button"
+          disabled={loading}
+          onClick={() => void load(1, query.trim())}
+        >
           Search
         </PrimaryButton>
         {appliedQuery ? (
@@ -168,7 +176,7 @@ export function SalesOrderProductPicker({
             Clear
           </SecondaryButton>
         ) : null}
-      </form>
+      </div>
       {error ? <p className="mt-3 text-sm text-red-600">{error}</p> : null}
       {loading ? (
         <div className="mt-3">
@@ -257,6 +265,11 @@ function AddProductRow({
           onChange={(e) =>
             setQty(Math.max(0, Number.parseInt(e.target.value.replace(/[^\d]/g, ""), 10) || 0))
           }
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            event.stopPropagation();
+          }}
           className="h-9 w-16 rounded-lg border border-line text-center text-sm"
         />
         <PrimaryButton
