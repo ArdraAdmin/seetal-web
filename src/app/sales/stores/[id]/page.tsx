@@ -53,6 +53,11 @@ import {
 } from "@/lib/sales-location";
 import { loadSalesWorkspace } from "@/lib/sales-selected-company";
 import { useSalesStoreAccess } from "@/lib/use-sales-store-access";
+import { isShmpMyProductsItem } from "@/lib/shmp-sales-inventory";
+import {
+  MyProductsBadge,
+  MyProductsToggle,
+} from "@/components/MyProductsToggle";
 
 function categoriesFromProducts(products: Product[]): CategoryGroup[] {
   const groups = new Map<string, CategoryGroup>();
@@ -132,6 +137,8 @@ export default function SalesStoreProductsPage() {
   const [categories, setCategories] = useState<CategoryGroup[]>([]);
   const [category, setCategory] = useState("");
   const [subCategory, setSubCategory] = useState("");
+  const [showMyProducts, setShowMyProducts] = useState(false);
+  const [shmpWorkspace, setShmpWorkspace] = useState(false);
   filtersRef.current = { category, subCategory, appliedQuery };
 
   useEffect(() => {
@@ -150,6 +157,7 @@ export default function SalesStoreProductsPage() {
       const gen = ++loadGen.current;
       const tag = searchTag.trim();
       const workspace = loadSalesWorkspace();
+      setShmpWorkspace(workspace === "shmp");
       // STL / Sarvah / SH Lakshmi use the selected company catalogue only.
       // SHMP uses store-assigned manufacturing inventory from the API.
       if (workspace !== "shmp") {
@@ -181,6 +189,7 @@ export default function SalesStoreProductsPage() {
           cat,
           sub,
           storeName,
+          showMyProducts,
         );
         if (gen !== loadGen.current) return;
         setProducts(data.products);
@@ -196,13 +205,14 @@ export default function SalesStoreProductsPage() {
         if (gen === loadGen.current) setLoading(false);
       }
     },
-    [storeId, user?.id, tempStore, storeName],
+    [storeId, user?.id, tempStore, storeName, showMyProducts],
   );
 
   useEffect(() => {
     if (access.status !== "open") return;
     cacheRef.current = createSalesProductCache();
-    void load(1, "");
+    const filters = filtersRef.current;
+    void load(1, filters.appliedQuery, filters.category, filters.subCategory);
   }, [load, access.status]);
 
   useEffect(() => {
@@ -313,6 +323,15 @@ export default function SalesStoreProductsPage() {
             </SecondaryButton>
           ) : null}
         </form>
+        {shmpWorkspace ? (
+          <div className="mt-3">
+            <MyProductsToggle
+              on={showMyProducts}
+              disabled={loading}
+              onChange={setShowMyProducts}
+            />
+          </div>
+        ) : null}
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="text-[13px] font-medium text-slate-700">Category</span>
@@ -392,6 +411,7 @@ export default function SalesStoreProductsPage() {
                 key={product._id}
                 product={product}
                 storeId={storeId}
+                showMyProductsBadge={isShmpMyProductsItem(product)}
                 onAdded={() =>
                   toast(`${product.itemName || "Product"} added to cart`, "success")
                 }
@@ -428,12 +448,14 @@ function parseQtyInput(value: string) {
 function ProductCard({
   product,
   storeId,
+  showMyProductsBadge = false,
   onAdded,
   onRemoved,
   onError,
 }: {
   product: Product;
   storeId: string;
+  showMyProductsBadge?: boolean;
   onAdded: () => void;
   onRemoved: () => void;
   onError: (message: string) => void;
@@ -514,9 +536,14 @@ function ProductCard({
   }
 
   return (
-    <article className="flex flex-col rounded-2xl border border-line bg-white p-3">
+    <article className="relative flex flex-col rounded-2xl border border-line bg-white p-3">
+      {showMyProductsBadge ? <MyProductsBadge /> : null}
       {product.itemRef ? (
-        <p className="text-xs font-bold tracking-wide text-ink">{product.itemRef}</p>
+        <p className={`text-xs font-bold tracking-wide text-ink ${showMyProductsBadge ? "pr-10" : ""}`}>
+          {product.itemRef}
+        </p>
+      ) : showMyProductsBadge ? (
+        <p className="h-4" />
       ) : null}
       <p className="mt-0.5 min-h-10 text-sm font-bold leading-snug text-slate-900">
         {product.itemName || product.itemRef || "Product"}

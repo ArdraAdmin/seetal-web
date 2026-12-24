@@ -10,6 +10,11 @@ import {
 } from "@/lib/api";
 import { onSalesAccessChange } from "@/lib/sales-company";
 import { loadSalesWorkspace } from "@/lib/sales-selected-company";
+import { isShmpMyProductsItem } from "@/lib/shmp-sales-inventory";
+import {
+  MyProductsBadge,
+  MyProductsToggle,
+} from "@/components/MyProductsToggle";
 import {
   productCartonStock,
   productRatio,
@@ -49,6 +54,8 @@ export function SalesOrderProductPicker({
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [showMyProducts, setShowMyProducts] = useState(false);
+  const [shmpWorkspace, setShmpWorkspace] = useState(false);
 
   const load = useCallback(
     async (nextPage = 1, searchTag = "") => {
@@ -56,7 +63,9 @@ export function SalesOrderProductPicker({
       const gen = ++loadGen.current;
       const tag = searchTag.trim();
       // SHMP uses store-assigned manufacturing inventory, not the company cache.
-      if (loadSalesWorkspace() !== "shmp") {
+      const workspace = loadSalesWorkspace();
+      setShmpWorkspace(workspace === "shmp");
+      if (workspace !== "shmp") {
         const local = localSalesInventoryPage(nextPage, tag, "", "", storeId);
         if (local) {
           if (gen !== loadGen.current) return;
@@ -81,6 +90,10 @@ export function SalesOrderProductPicker({
           tag,
           cacheRef.current,
           tempStore,
+          "",
+          "",
+          "",
+          showMyProducts,
         );
         if (gen !== loadGen.current) return;
         setProducts(data.products);
@@ -95,12 +108,12 @@ export function SalesOrderProductPicker({
         if (gen === loadGen.current) setLoading(false);
       }
     },
-    [storeId, tempStore, user?.id],
+    [storeId, tempStore, user?.id, showMyProducts],
   );
 
   useEffect(() => {
     cacheRef.current = createSalesProductCache();
-    void load(1, "");
+    void load(1, appliedRef.current);
   }, [load]);
 
   useEffect(() => {
@@ -117,6 +130,15 @@ export function SalesOrderProductPicker({
         Search by name, item code, or barcode. Existing order lines stay as they
         are.
       </p>
+      {shmpWorkspace ? (
+        <div className="mt-3">
+          <MyProductsToggle
+            on={showMyProducts}
+            disabled={loading}
+            onChange={setShowMyProducts}
+          />
+        </div>
+      ) : null}
       <form
         className="mt-3 flex flex-wrap items-center gap-2"
         onSubmit={(e) => {
@@ -200,13 +222,14 @@ function AddProductRow({
   const price = productUnitPrice(product);
 
   return (
-    <div className="rounded-xl border border-line bg-white p-3">
+    <div className="relative rounded-xl border border-line bg-white p-3">
+      {isShmpMyProductsItem(product) ? <MyProductsBadge /> : null}
       <div className="flex items-start gap-3">
         <ProductThumb
           imagePath={product.imagePath}
           name={product.itemName || product.itemRef || "Product"}
         />
-        <div className="min-w-0">
+        <div className={`min-w-0 ${isShmpMyProductsItem(product) ? "pr-10" : ""}`}>
       <p className="text-xs font-bold tracking-wide text-ink">{product.itemRef}</p>
       <p className="text-sm font-semibold text-slate-900">
         {product.itemName || product.itemRef || "Product"}

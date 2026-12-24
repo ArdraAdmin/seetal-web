@@ -1,5 +1,20 @@
 import type { Product } from "./types";
 
+export const SHMP_MY_PRODUCTS_SOURCE = "shmp-my-products";
+
+export function isShmpMyProductsItem(product: { source?: unknown } | null | undefined) {
+  return String(product?.source || "").trim() === SHMP_MY_PRODUCTS_SOURCE;
+}
+
+/** SHMP Inventory stays visible. My Products appear only when the toggle is on. */
+export function visibleShmpSalesInventory(
+  products: Product[],
+  includeMyProducts = false,
+) {
+  if (includeMyProducts) return products;
+  return products.filter((product) => !isShmpMyProductsItem(product));
+}
+
 export type ShmpStoreProfileLike = {
   store?: unknown;
   storePrice?: unknown;
@@ -279,8 +294,14 @@ export function pageShmpAssignedInventory(
   tag = "",
   cat = "",
   subCat = "",
+  includeMyProducts = false,
 ) {
-  const filtered = filterShmpSalesInventory(products, tag, cat, subCat);
+  const filtered = filterShmpSalesInventory(
+    visibleShmpSalesInventory(products, includeMyProducts),
+    tag,
+    cat,
+    subCat,
+  );
   const size = Math.max(1, pageSize);
   const start = Math.max(0, uiPage - 1) * size;
   return {

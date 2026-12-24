@@ -2987,11 +2987,17 @@ export function fetchAssignedSalesStores(
 export async function fetchShmpStoreInventory(
   storeId: string,
   userId: string,
-  options?: { companyId?: string; productionOnly?: boolean },
+  options?: {
+    companyId?: string;
+    productionOnly?: boolean;
+    includeMyProducts?: boolean;
+  },
 ) {
   const body: Record<string, string> = { storeId, userId };
   if (options?.companyId?.trim()) body.companyId = options.companyId.trim();
   if (options?.productionOnly) body.productionOnly = "1";
+  if (options?.includeMyProducts === true) body.includeMyProducts = "1";
+  if (options?.includeMyProducts === false) body.includeMyProducts = "0";
   const data = await request<unknown>("/sales/shmpInventory", {
     method: "POST",
     body: JSON.stringify(body),
@@ -4030,9 +4036,11 @@ export async function loadShmpStoreAssignedInventoryPage(
   tag = "",
   cat = "",
   subCat = "",
+  includeMyProducts = false,
 ) {
   const assigned = await fetchShmpStoreInventory(storeId, userId, {
     productionOnly: true,
+    includeMyProducts,
   });
   return pageShmpAssignedInventory(
     assigned,
@@ -4041,6 +4049,7 @@ export async function loadShmpStoreAssignedInventoryPage(
     tag,
     cat,
     subCat,
+    includeMyProducts,
   );
 }
 
@@ -4054,6 +4063,7 @@ export async function loadSalesInventoryUiPage(
   cat = "",
   subCat = "",
   _storeName = "",
+  includeMyProducts = false,
 ) {
   // STL / Sarvah / SH Lakshmi: company catalogue only (never SHMP stock).
   // SHMP workspace: store-assigned manufacturing inventory only.
@@ -4065,6 +4075,7 @@ export async function loadSalesInventoryUiPage(
       tag,
       cat,
       subCat,
+      includeMyProducts,
     );
   }
 

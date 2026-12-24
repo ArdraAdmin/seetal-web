@@ -42,7 +42,7 @@ describe("splitActiveHrStaff", () => {
     ]);
     assert.deepEqual(split.active.map((row) => row.name), ["Ada", "Cid"]);
     assert.deepEqual(split.exited.map((row) => row.name), ["Bo"]);
-    assert.equal(hrExitReasonLabel("terminated"), "Kicked out");
+    assert.equal(hrExitReasonLabel("terminated"), "Terminated");
     assert.equal(hrExitReasonLabel("contract_ended"), "Contract ended");
   });
 });

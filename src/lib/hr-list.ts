@@ -3,7 +3,7 @@ export type HrListSort = "name" | "oldest" | "visa";
 export type HrExitReason = "terminated" | "contract_ended" | "resigned";
 
 export const HR_EXIT_REASONS: Array<{ id: HrExitReason; label: string }> = [
-  { id: "terminated", label: "Kicked out" },
+  { id: "terminated", label: "Terminated" },
   { id: "contract_ended", label: "Contract ended" },
   { id: "resigned", label: "Resigned" },
 ];

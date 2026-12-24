@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   filterShmpSalesInventory,
+  isShmpMyProductsItem,
   matchingStoreProfile,
   pageShmpAssignedInventory,
   productFromShmpStoreDoc,
+  visibleShmpSalesInventory,
 } from "./shmp-sales-inventory.ts";
 
 const storeId = "64a000000000000000000001";
@@ -216,5 +218,75 @@ describe("pageShmpAssignedInventory", () => {
     // Must stay manufacturing stock (0), not a Sarvah selling twin (e.g. 119).
     assert.equal(page.products[0]?.inQty?.amountInCartons, 0);
     assert.equal(page.products[0]?.sellingPrice, 12.75);
+  });
+});
+
+describe("visibleShmpSalesInventory", () => {
+  const inventory = productFromShmpStoreDoc(assignedDoc, storeId)!;
+  const mine = productFromShmpStoreDoc(
+    {
+      ...assignedDoc,
+      _id: "64b0000000000000000000dd",
+      itemRef: "SH-SB-20",
+      itemName: "20L STORAGE BOX #SH-SB-20",
+      source: "shmp-my-products",
+      ownInventory: false,
+    },
+    storeId,
+  )!;
+
+  it("identifies My Products by catalogue source", () => {
+    assert.equal(isShmpMyProductsItem(inventory), false);
+    assert.equal(isShmpMyProductsItem(mine), true);
+    assert.equal(isShmpMyProductsItem({ source: " shmp-my-products " }), true);
+    assert.equal(isShmpMyProductsItem(null), false);
+  });
+
+  it("hides My Products unless the toggle is on", () => {
+    const mixed = [inventory, mine];
+    assert.deepEqual(
+      visibleShmpSalesInventory(mixed, false).map((row) => row._id),
+      [inventory._id],
+    );
+    assert.deepEqual(
+      visibleShmpSalesInventory(mixed, true).map((row) => row._id),
+      [inventory._id, mine._id],
+    );
+  });
+
+  it("pages My Products only after they are included", () => {
+    const mixed = [inventory, mine];
+    const hidden = pageShmpAssignedInventory(mixed, 1, 30);
+    assert.equal(hidden.products.length, 1);
+    assert.equal(hidden.products[0]?.source, "shmp-production");
+
+    const shown = pageShmpAssignedInventory(mixed, 1, 30, "", "", "", true);
+    assert.equal(shown.products.length, 2);
+    assert.equal(
+      shown.products.some((row) => row.source === "shmp-my-products"),
+      true,
+    );
+  });
+
+  it("still finds a My Products item by search when the toggle is on", () => {
+    const shown = pageShmpAssignedInventory(
+      [inventory, mine],
+      1,
+      30,
+      "SH-SB-20",
+      "",
+      "",
+      true,
+    );
+    assert.equal(shown.products.length, 1);
+    assert.equal(shown.products[0]?.itemRef, "SH-SB-20");
+
+    const hidden = pageShmpAssignedInventory(
+      [inventory, mine],
+      1,
+      30,
+      "SH-SB-20",
+    );
+    assert.equal(hidden.products.length, 0);
   });
 });

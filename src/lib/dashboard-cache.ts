@@ -1,5 +1,5 @@
 /** One dashboard snapshot per person, reused until the next Dubai day or a manual refresh. */
-export const DASHBOARD_CACHE_VERSION = 1;
+export const DASHBOARD_CACHE_VERSION = 2;
 
 export type DashboardCacheRecord<T> = {
   savedAt: number;
