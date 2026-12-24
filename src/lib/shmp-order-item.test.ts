@@ -11,6 +11,8 @@ import {
   qtyInCartons,
   wholeCartons,
   remainingCartons,
+  resolveOrderLineUnit,
+  shmpOrderItemViews,
   unitReqByProductId,
 } from "./shmp-order-item.ts";
 
@@ -207,5 +209,80 @@ describe("formatOrderItemQtyLine", () => {
       }),
       "2400 pcs ordered · 30 pcs packed · 30 pcs ready · 0 pcs delivered",
     );
+  });
+});
+
+describe("resolveOrderLineUnit", () => {
+  it("prefers the saved unit, then the order map, then the product", () => {
+    const units = new Map([["p1", "PCS"]]);
+    assert.equal(
+      resolveOrderLineUnit({ unitReq: "CARTONS", product: { _id: "p1" } }, units),
+      "CARTONS",
+    );
+    assert.equal(resolveOrderLineUnit({ product: { _id: "p1" } }, units), "PCS");
+    assert.equal(
+      resolveOrderLineUnit({ product: { _id: "p2", unit: "PCS" } }, units),
+      "PCS",
+    );
+    assert.equal(resolveOrderLineUnit({ product: { _id: "p3" } }, units), "CARTONS");
+  });
+});
+
+describe("shmpOrderItemViews", () => {
+  it("shows pending items first with quantities and packing workers", () => {
+    const views = shmpOrderItemViews(
+      [
+        {
+          product: { _id: "done", itemName: "Packed soap", itemRef: "SOAP-1" },
+          ordered: 10,
+          produced: 10,
+          ready: 10,
+          delivered: 0,
+          productionStatus: "Done",
+          assignedWorkers: [{ employee: { name: "Asha" }, cartonQty: 10 }],
+        },
+        {
+          product: { _id: "open", itemName: "Open soap", itemRef: "SOAP-2" },
+          ordered: 2400,
+          produced: 0,
+          ready: 0,
+          delivered: 0,
+          productionStatus: "Pending",
+          unitReq: "PCS",
+        },
+      ],
+      [{ product: { _id: "open" }, unitReq: "PCS" }],
+    );
+
+    assert.equal(views[0]?.name, "Open soap");
+    assert.equal(views[0]?.ref, "SOAP-2");
+    assert.equal(views[0]?.status, "Pending");
+    assert.equal(
+      views[0]?.qtyLine,
+      "2400 pcs ordered · 0 pcs packed · 0 pcs ready · 0 pcs delivered",
+    );
+    assert.deepEqual(views[0]?.workers, []);
+    assert.equal(views[1]?.name, "Packed soap");
+    assert.deepEqual(views[1]?.workers, [
+      { name: "Asha", qtyLabel: "10 cartons" },
+    ]);
+  });
+
+  it("falls back when an item has no name, ref, or status", () => {
+    const views = shmpOrderItemViews([
+      { product: { _id: "p9" }, ordered: 2 },
+    ]);
+    assert.equal(views[0]?.name, "Item");
+    assert.equal(views[0]?.ref, "p9");
+    assert.equal(views[0]?.status, "Pending");
+    assert.equal(
+      views[0]?.qtyLine,
+      "2 cartons ordered · 0 cartons packed · 0 cartons ready · 0 cartons delivered",
+    );
+  });
+
+  it("returns no rows when the order has no lines", () => {
+    assert.deepEqual(shmpOrderItemViews(undefined), []);
+    assert.deepEqual(shmpOrderItemViews([]), []);
   });
 });

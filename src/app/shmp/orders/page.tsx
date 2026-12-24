@@ -12,10 +12,25 @@ import {
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { DeliverOrderDialog } from "@/components/DeliverOrderDialog";
+import { ShmpOrderItemsList } from "@/components/ShmpOrderItemsList";
 import { TextField } from "@/components/ui";
 import { salesMoney } from "@/lib/sales";
-import { downloadShmpOrderInvoice, shmpOrders } from "@/lib/shmp-api";
+import {
+  cachedShmpOrderDetail,
+  downloadShmpOrderInvoice,
+  shmpOrderDetail,
+  shmpOrders,
+} from "@/lib/shmp-api";
 import { ensureOrderDispatch } from "@/lib/shmp-order-board";
+import {
+  isOrderExpanded,
+  nextExpandedOrderIds,
+  orderDetailsToggleLabel,
+} from "@/lib/shmp-order-expand";
+import type {
+  ShmpOrderDetailLine,
+  ShmpOrderProductDetail,
+} from "@/lib/shmp-order-item";
 import {
   peekOrdersBoardMemory,
   readOrdersBoardSession,
@@ -63,6 +78,13 @@ const SECTIONS: Array<{ id: OrderSection; label: string; empty: string }> = [
   },
 ];
 
+type OrderItemsDetail = {
+  order?: {
+    productDetails?: ShmpOrderProductDetail[];
+  };
+  lines?: ShmpOrderDetailLine[];
+};
+
 function parseSection(value: string | null): OrderSection {
   if (
     value === "ready" ||
@@ -94,7 +116,59 @@ function ShmpOrdersPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [deliverOrder, setDeliverOrder] = useState<OrdersBoardRow | null>(null);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
+  const [detailsById, setDetailsById] = useState<Record<string, OrderItemsDetail>>(
+    {},
+  );
+  const [detailLoading, setDetailLoading] = useState<Record<string, boolean>>(
+    {},
+  );
+  const [detailError, setDetailError] = useState<Record<string, string>>({});
   const requestId = useRef(0);
+  const detailRequest = useRef<Record<string, number>>({});
+  const expandedIdsRef = useRef<string[]>([]);
+  expandedIdsRef.current = expandedIds;
+
+  async function loadOrderItems(orderId: string) {
+    if (!orderId) return;
+    const cached = cachedShmpOrderDetail(orderId) as OrderItemsDetail | undefined;
+    if (cached) {
+      setDetailsById((current) =>
+        current[orderId] ? current : { ...current, [orderId]: cached },
+      );
+    }
+    const token = (detailRequest.current[orderId] || 0) + 1;
+    detailRequest.current[orderId] = token;
+    setDetailLoading((current) => ({ ...current, [orderId]: true }));
+    try {
+      const next = (await shmpOrderDetail(orderId)) as OrderItemsDetail;
+      if (detailRequest.current[orderId] !== token) return;
+      setDetailsById((current) => ({ ...current, [orderId]: next }));
+      setDetailError((current) => {
+        if (!current[orderId]) return current;
+        const copy = { ...current };
+        delete copy[orderId];
+        return copy;
+      });
+    } catch (e) {
+      if (detailRequest.current[orderId] !== token) return;
+      setDetailError((current) => ({
+        ...current,
+        [orderId]:
+          e instanceof Error ? e.message : "Could not load order items",
+      }));
+    } finally {
+      if (detailRequest.current[orderId] === token) {
+        setDetailLoading((current) => ({ ...current, [orderId]: false }));
+      }
+    }
+  }
+
+  function toggleOrderDetails(orderId: string) {
+    const opening = !isOrderExpanded(expandedIds, orderId);
+    setExpandedIds((current) => nextExpandedOrderIds(current, orderId));
+    if (opening) void loadOrderItems(orderId);
+  }
 
   async function refresh(background = false) {
     const id = ++requestId.current;
@@ -108,6 +182,9 @@ function ShmpOrdersPage() {
       if (id !== requestId.current) return;
       setOrders(saveOrdersBoard(withDispatch));
       setError(null);
+      for (const orderId of expandedIdsRef.current) {
+        void loadOrderItems(orderId);
+      }
     } catch (e) {
       if (id !== requestId.current) return;
       setError(e instanceof Error ? e.message : "Failed");
@@ -127,7 +204,6 @@ function ShmpOrdersPage() {
     }
     void refresh(stored !== null);
     // Cached rows paint immediately; this refresh only replaces them.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -274,6 +350,11 @@ function ShmpOrdersPage() {
             {visible.map((order) => {
               const id = String(order._id || "");
               const storeName = orderStoreName(order.store);
+              const expanded = isOrderExpanded(expandedIds, id);
+              const detail = detailsById[id];
+              const itemsLoading = Boolean(detailLoading[id]);
+              const itemsError = detailError[id];
+              const panelId = `order-items-${id}`;
               return (
                 <li
                   key={id}
@@ -311,30 +392,72 @@ function ShmpOrdersPage() {
                       {cartonProgressLabel(order.dispatch)}
                     </p>
                   </Link>
-                  {canDownloadInvoice || section === "ready" ? (
-                    <div className="mt-3 flex justify-end gap-2">
-                      {canDownloadInvoice ? (
-                        <button
-                          type="button"
-                          disabled={invoiceId === id}
-                          onClick={() => void downloadInvoice(order)}
-                          className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold disabled:opacity-60"
-                        >
-                          {invoiceId === id ? "Downloading…" : "Invoice"}
-                        </button>
-                      ) : null}
-                      {section === "ready" ? (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setNotice(null);
-                            setDeliverOrder(order);
-                          }}
-                          className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold"
-                        >
-                          Deliver
-                        </button>
-                      ) : null}
+                  <div className="mt-3 flex flex-wrap justify-end gap-2">
+                    {canDownloadInvoice ? (
+                      <button
+                        type="button"
+                        disabled={invoiceId === id}
+                        onClick={() => void downloadInvoice(order)}
+                        className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                      >
+                        {invoiceId === id ? "Downloading…" : "Invoice"}
+                      </button>
+                    ) : null}
+                    {section === "ready" ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNotice(null);
+                          setDeliverOrder(order);
+                        }}
+                        className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold"
+                      >
+                        Deliver
+                      </button>
+                    ) : null}
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      onClick={() => toggleOrderDetails(id)}
+                      className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold"
+                    >
+                      {orderDetailsToggleLabel(expanded)}
+                    </button>
+                  </div>
+                  {expanded ? (
+                    <div
+                      id={panelId}
+                      className="mt-3 border-t border-line/60 pt-3"
+                    >
+                      {itemsLoading && !detail ? (
+                        <p className="text-sm text-slate-500">
+                          Loading order items…
+                        </p>
+                      ) : itemsError && !detail ? (
+                        <div className="space-y-2">
+                          <p className="text-sm text-red-800">{itemsError}</p>
+                          <button
+                            type="button"
+                            onClick={() => void loadOrderItems(id)}
+                            className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold"
+                          >
+                            Try again
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          {itemsError ? (
+                            <p className="mb-2 text-sm text-red-800">
+                              {itemsError}
+                            </p>
+                          ) : null}
+                          <ShmpOrderItemsList
+                            lines={detail?.lines}
+                            productDetails={detail?.order?.productDetails}
+                          />
+                        </>
+                      )}
                     </div>
                   ) : null}
                 </li>

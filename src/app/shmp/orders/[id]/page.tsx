@@ -4,15 +4,12 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { DeliverOrderDialog } from "@/components/DeliverOrderDialog";
+import { ShmpOrderItemsList } from "@/components/ShmpOrderItemsList";
 import { useAuth } from "@/components/AuthProvider";
 import {
-  assignedWorkerName,
-  formatOrderItemQtyLine,
-  orderLineUnitLabel,
-  productionStatusClass,
   ratioByProductId,
-  sortOrderLinesPendingFirst,
   unitReqByProductId,
+  type ShmpOrderDetailLine,
 } from "@/lib/shmp-order-item";
 import {
   deliveryLineName,
@@ -39,30 +36,6 @@ import {
 } from "@/lib/shmp-orders";
 import { formatProductionLogDate } from "@/lib/shmp-production";
 
-type AssignedWorker = {
-  employee?: string | { _id?: string; name?: string };
-  cartonQty?: number;
-};
-
-type DetailLine = {
-  product?: {
-    _id?: string;
-    itemName?: string;
-    itemRef?: string;
-    unit?: string;
-    ratio?: number;
-  };
-  ordered?: number;
-  produced?: number;
-  delivered?: number;
-  ready?: number;
-  remainingProduction?: number;
-  productionStatus?: string;
-  unitReq?: string;
-  ratio?: number;
-  assignedWorkers?: AssignedWorker[];
-};
-
 type OrderDetail = {
   order?: {
     _id?: string;
@@ -73,7 +46,7 @@ type OrderDetail = {
       unitReq?: string | null;
     }>;
   };
-  lines?: DetailLine[];
+  lines?: ShmpOrderDetailLine[];
 };
 
 export default function ShmpOrderDetailPage() {
@@ -149,8 +122,6 @@ export default function ShmpOrderDetailPage() {
     !cancelled &&
     String(detail?.order?.status || "") !== "Delivered" &&
     dispatch.section !== "delivered";
-  const itemLines = sortOrderLinesPendingFirst(detail?.lines || []);
-
   async function downloadInvoice() {
     if (!orderId || downloadingInvoice) return;
     setDownloadingInvoice(true);
@@ -290,69 +261,11 @@ export default function ShmpOrderDetailPage() {
         <>
           <div className="rounded-2xl border border-line bg-white p-5">
             <h2 className="font-semibold">Order items</h2>
-            <div className="mt-3 space-y-3">
-              {itemLines.map((line) => {
-                const pid = String(line.product?._id || "");
-                const unit =
-                  line.unitReq ||
-                  unitByProduct.get(pid) ||
-                  line.product?.unit ||
-                  "CARTONS";
-                const ratio =
-                  line.ratio ||
-                  line.product?.ratio ||
-                  ratioByProduct.get(pid) ||
-                  0;
-                const unitLabel = orderLineUnitLabel(unit);
-                return (
-                  <div
-                    key={pid || line.product?.itemRef}
-                    className="rounded-xl border border-line/60 p-3 text-sm"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-bold text-ink">
-                          {line.product?.itemName || "Item"}
-                        </p>
-                        <p className="text-xs text-slate-500">
-                          {line.product?.itemRef || pid}
-                        </p>
-                      </div>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-medium ${productionStatusClass(line.productionStatus)}`}
-                      >
-                        {String(line.productionStatus || "Pending")}
-                      </span>
-                    </div>
-                    <p className="mt-2 text-xs text-slate-600">
-                      {formatOrderItemQtyLine({
-                        ordered: line.ordered,
-                        produced: line.produced,
-                        ready: line.ready,
-                        delivered: line.delivered,
-                        unit,
-                      })}
-                    </p>
-                    {(line.assignedWorkers || []).length ? (
-                      <ul className="mt-2 space-y-1 text-xs text-slate-600">
-                        {(line.assignedWorkers || []).map((worker, index) => (
-                          <li key={`${pid}-${index}`}>
-                            {assignedWorkerName(worker.employee)} ·{" "}
-                            {Number(worker.cartonQty || 0)} {unitLabel}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="mt-2 text-xs text-slate-500">
-                        No packing recorded yet
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-              {!detail?.lines?.length ? (
-                <p className="text-sm text-slate-500">No items on this order.</p>
-              ) : null}
+            <div className="mt-3">
+              <ShmpOrderItemsList
+                lines={detail?.lines}
+                productDetails={detail?.order?.productDetails}
+              />
             </div>
           </div>
 

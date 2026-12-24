@@ -224,3 +224,94 @@ export function formatOrderItemQtyLine(input: {
     `${formatCartonQty(Number(input.delivered || 0))} ${unit} delivered`,
   ].join(" · ");
 }
+
+export type ShmpOrderAssignedWorker = {
+  employee?: string | { _id?: string; name?: string };
+  cartonQty?: number;
+};
+
+export type ShmpOrderDetailLine = {
+  product?: {
+    _id?: string;
+    itemName?: string;
+    itemRef?: string;
+    unit?: string;
+    ratio?: number;
+  };
+  ordered?: number;
+  produced?: number;
+  delivered?: number;
+  ready?: number;
+  remainingProduction?: number;
+  productionStatus?: string;
+  unitReq?: string;
+  ratio?: number;
+  assignedWorkers?: ShmpOrderAssignedWorker[];
+};
+
+export type ShmpOrderProductDetail = {
+  product?: string | { _id?: string; ratio?: number } | null;
+  unitReq?: string | null;
+};
+
+export type ShmpOrderItemWorkerView = {
+  name: string;
+  qtyLabel: string;
+};
+
+export type ShmpOrderItemView = {
+  key: string;
+  name: string;
+  ref: string;
+  status: string;
+  qtyLine: string;
+  workers: ShmpOrderItemWorkerView[];
+};
+
+/** Unit for one order line: saved unitReq, then product unit, then cartons. */
+export function resolveOrderLineUnit(
+  line: {
+    unitReq?: string | null;
+    product?: { _id?: string; unit?: string } | null;
+  },
+  unitByProduct: Map<string, string>,
+) {
+  const saved = String(line.unitReq || "").trim();
+  if (saved) return saved;
+  const pid = String(line.product?._id || "");
+  const fromOrder = pid ? unitByProduct.get(pid) : undefined;
+  if (fromOrder) return fromOrder;
+  const fromProduct = String(line.product?.unit || "").trim();
+  return fromProduct || "CARTONS";
+}
+
+/** Display rows for the SHMP order items list. Pending lines stay first. */
+export function shmpOrderItemViews(
+  lines: ShmpOrderDetailLine[] | null | undefined,
+  productDetails?: ShmpOrderProductDetail[] | null,
+): ShmpOrderItemView[] {
+  const unitByProduct = unitReqByProductId(productDetails);
+  return sortOrderLinesPendingFirst(lines || []).map((line, index) => {
+    const pid = String(line.product?._id || "");
+    const unit = resolveOrderLineUnit(line, unitByProduct);
+    const unitLabel = orderLineUnitLabel(unit);
+    const itemRef = String(line.product?.itemRef || "").trim();
+    return {
+      key: pid || itemRef || `line-${index}`,
+      name: String(line.product?.itemName || "").trim() || "Item",
+      ref: itemRef || pid,
+      status: String(line.productionStatus || "").trim() || "Pending",
+      qtyLine: formatOrderItemQtyLine({
+        ordered: line.ordered,
+        produced: line.produced,
+        ready: line.ready,
+        delivered: line.delivered,
+        unit,
+      }),
+      workers: (line.assignedWorkers || []).map((worker) => ({
+        name: assignedWorkerName(worker.employee),
+        qtyLabel: `${Number(worker.cartonQty || 0)} ${unitLabel}`,
+      })),
+    };
+  });
+}
