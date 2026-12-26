@@ -13,6 +13,7 @@ function FileField({
   label,
   required = false,
   optional = false,
+  hideLabel = false,
   value,
   disabled,
   onUpload,
@@ -21,6 +22,7 @@ function FileField({
   label: string;
   required?: boolean;
   optional?: boolean;
+  hideLabel?: boolean;
   value: HrFileRef | null;
   disabled?: boolean;
   onUpload: (file: File) => Promise<HrFileRef>;
@@ -31,7 +33,7 @@ function FileField({
 
   return (
     <div className="space-y-1.5">
-      <FieldLabel label={label} required={required} optional={optional} />
+      {hideLabel ? null : <FieldLabel label={label} required={required} optional={optional} />}
       {value ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {value.url ? (
@@ -58,6 +60,7 @@ function FileField({
       ) : null}
       <input
         type="file"
+        aria-label={hideLabel ? label : undefined}
         accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
         disabled={disabled || uploading}
         className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border file:border-line file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium"
@@ -405,7 +408,19 @@ export function HrProfileFields({
         <div className="grid gap-3 sm:grid-cols-2">
           {fieldOn("insuranceExpiry") ? <TextField label="Insurance expiry" type="date" required value={form.insuranceExpiry} disabled={disabled} onChange={text("insuranceExpiry")} /> : null}
           {fieldOn("insuranceCopy") ? <FileField label="Insurance copy" required value={form.insuranceCopy} disabled={disabled} onUpload={onUpload} onChange={(file) => set("insuranceCopy", file)} /> : null}
-          {fieldOn("employmentContractCopy") ? <FileField label="Employment contract copy" required={!employmentContractOptional} optional={employmentContractOptional} value={form.employmentContractCopy} disabled={disabled} onUpload={onUpload} onChange={(file) => set("employmentContractCopy", file)} /> : null}
+          {fieldOn("employmentContractCopy") ? (
+            employmentContractOptional && scope === "stl" ? (
+              <div className="space-y-1.5 sm:col-span-2">
+                <FieldLabel label="Employment contract copy" optional />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <FileField label="Employment contract copy" hideLabel value={form.employmentContractCopy} disabled={disabled} onUpload={onUpload} onChange={(file) => set("employmentContractCopy", file)} />
+                  <FileField label="Employment contract copy" hideLabel value={form.employmentContractCopy2} disabled={disabled} onUpload={onUpload} onChange={(file) => set("employmentContractCopy2", file)} />
+                </div>
+              </div>
+            ) : (
+              <FileField label="Employment contract copy" required={!employmentContractOptional} optional={employmentContractOptional} value={form.employmentContractCopy} disabled={disabled} onUpload={onUpload} onChange={(file) => set("employmentContractCopy", file)} />
+            )
+          ) : null}
           <div className="text-sm text-slate-600">
             <p className="font-medium text-ink">Contract expiry</p>
             <p className="mt-1">Same as the EID expiry{form.eidExpiry ? `: ${formatHrDate(form.eidExpiry)}` : ""}.</p>

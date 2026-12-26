@@ -261,6 +261,9 @@ export function HrStaffDetails({
                   <Detail label="Insurance expiry" value={formatHrDate(profile.insuranceExpiry)} />
                   <FileDetail label="Insurance copy" file={profile.insuranceCopy} />
                   <FileDetail label="Employment contract" file={profile.employmentContractCopy} />
+                  {scope === "stl" ? (
+                    <FileDetail label="Employment contract" file={profile.employmentContractCopy2} />
+                  ) : null}
                   <FileDetail label="Offer letter" file={profile.offerLetter} />
                 </dl>
               </section>

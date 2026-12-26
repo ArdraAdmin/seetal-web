@@ -896,6 +896,7 @@ export type HrProfile = {
   insuranceExpiry?: string;
   insuranceCopy?: HrFileRef | null;
   employmentContractCopy?: HrFileRef | null;
+  employmentContractCopy2?: HrFileRef | null;
   offerLetter?: HrFileRef | null;
   sharjahPermitExpiry?: string;
   sharjahPermitCopy?: HrFileRef | null;

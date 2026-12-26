@@ -29,6 +29,7 @@ export type HrProfileFormState = {
   insuranceExpiry: string;
   insuranceCopy: HrFileValue;
   employmentContractCopy: HrFileValue;
+  employmentContractCopy2: HrFileValue;
   offerLetter: HrFileValue;
   sharjahPermitExpiry: string;
   sharjahPermitCopy: HrFileValue;
@@ -43,6 +44,7 @@ const FILE_KEYS = [
   "photo",
   "insuranceCopy",
   "employmentContractCopy",
+  "employmentContractCopy2",
   "offerLetter",
   "sharjahPermitCopy",
 ] as const;
@@ -73,6 +75,7 @@ export function emptyHrProfileForm(): HrProfileFormState {
     insuranceExpiry: "",
     insuranceCopy: null,
     employmentContractCopy: null,
+    employmentContractCopy2: null,
     offerLetter: null,
     sharjahPermitExpiry: "",
     sharjahPermitCopy: null,

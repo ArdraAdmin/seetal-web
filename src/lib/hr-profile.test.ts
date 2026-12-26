@@ -92,6 +92,15 @@ describe("HR profile form", () => {
       null,
     );
     form.employmentContractCopy = null;
+    form.employmentContractCopy2 = { key: "hr-documents/1-e2.pdf", fileName: "e2.pdf" };
+    assert.equal(
+      validateHrProfileForm(form, "stl", undefined, {
+        requireCompany: true,
+        requireEmploymentContract: false,
+      }),
+      null,
+    );
+    form.employmentContractCopy2 = null;
     assert.equal(
       validateHrProfileForm(form, "stl", undefined, {
         requireCompany: true,
@@ -156,5 +165,40 @@ describe("HR profile form", () => {
     assert.equal(displayedTotalSalary({ basicSalary: 800, totalSalary: 2000 }, "stl"), "2000");
     assert.equal(displayedTotalSalary({ totalSalary: 2000 }, "shmp"), "2000");
     assert.equal(displayedTotalSalary(undefined, "shmp"), "0");
+  });
+
+  it("round-trips a second optional employment contract file", () => {
+    const form = hrProfileToForm(
+      {
+        employmentContractCopy: {
+          key: "hr-documents/1-contract.pdf",
+          fileName: "contract.pdf",
+          url: "https://files.example/temporary",
+        },
+        employmentContractCopy2: {
+          key: "hr-documents/2-contract.pdf",
+          fileName: "contract-2.pdf",
+          url: "https://files.example/temporary-2",
+        },
+      },
+      "Aisha",
+      "stl",
+    );
+    assert.equal(form.employmentContractCopy?.fileName, "contract.pdf");
+    assert.equal(form.employmentContractCopy2?.fileName, "contract-2.pdf");
+    const payload = hrProfilePayload(form, "stl");
+    assert.deepEqual(payload.employmentContractCopy, {
+      key: "hr-documents/1-contract.pdf",
+      fileName: "contract.pdf",
+      contentType: undefined,
+    });
+    assert.deepEqual(payload.employmentContractCopy2, {
+      key: "hr-documents/2-contract.pdf",
+      fileName: "contract-2.pdf",
+      contentType: undefined,
+    });
+    const empty = hrProfilePayload(emptyHrProfileForm(), "stl");
+    assert.equal(empty.employmentContractCopy, null);
+    assert.equal(empty.employmentContractCopy2, null);
   });
 });
