@@ -63,6 +63,22 @@ describe("resolveSalesCompanyByKey", () => {
     );
   });
 
+  it("does not treat stl-archive as the STL sales company", () => {
+    assert.deepEqual(
+      resolveSalesCompanyByKey("stl", [
+        { _id: "stl-arch-id", name: "stl-archive", prefix: "stl-archive" },
+        { _id: "stl-id", name: "STL", prefix: "STL" },
+      ]),
+      { id: "stl-id", name: "stl" },
+    );
+    assert.equal(
+      resolveSalesCompanyByKey("stl", [
+        { _id: "stl-arch-id", name: "stl-archive", prefix: "stl-archive" },
+      ]),
+      null,
+    );
+  });
+
   it("falls back to Seetal when STL is missing", () => {
     assert.deepEqual(
       resolveSalesCompanyByKey("stl", [

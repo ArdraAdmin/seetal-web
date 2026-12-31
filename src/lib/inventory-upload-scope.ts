@@ -94,6 +94,9 @@ export function uploadCompanyKey(company: UploadCompanyRecord | null) {
   ) {
     return "shlaxmi";
   }
+  if (tokens.some((token) => token === "stlarchive" || token === "archived")) {
+    return null;
+  }
   if (tokens.some((token) => token === "stl" || token.startsWith("stl"))) {
     return "stl";
   }

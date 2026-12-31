@@ -63,6 +63,9 @@ function legalName(
   }
   if (token.includes("sarvah")) return "Sarvah Homes";
   if (token.includes("shmp")) return name || "SHMP";
+  if (token.includes("stlarchive") || token.includes("archived")) {
+    return name;
+  }
   if (
     !name ||
     token === "stl" ||

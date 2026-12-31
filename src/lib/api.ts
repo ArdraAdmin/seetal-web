@@ -74,7 +74,7 @@ import { pageShmpAssignedInventory } from "./shmp-sales-inventory";
 import { exportRangeBounds } from "./invoice";
 import { viewableVehicleFileType } from "./vehicle-records";
 import { inventoryFieldsFromRecord } from "./inventory-companies";
-import { isArchivedCompany } from "./archived-company";
+import { isHoldingCompany } from "./archived-company";
 
 const REMOTE_API_BASE = (
   process.env.NEXT_PUBLIC_API_BASE ?? "https://stl-api-testing.herokuapp.com"
@@ -1367,7 +1367,7 @@ export async function getCompanies(options?: { includeArchived?: boolean }) {
     .map(asCompanyRecord)
     .filter((item): item is CompanyRecord => Boolean(item));
   if (options?.includeArchived) return rows;
-  return rows.filter((company) => !isArchivedCompany(company));
+  return rows.filter((company) => !isHoldingCompany(company));
 }
 
 const COMPANY_DIR_KEY = "stl_company_directory";

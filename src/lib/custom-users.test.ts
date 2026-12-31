@@ -174,6 +174,7 @@ describe("custom user access", () => {
     assert.equal(companyKeyFromRecord({ name: "SH Lakshmi" }), "shlaxmi");
     assert.equal(companyKeyFromRecord({ name: "STL" }), "stl");
     assert.equal(companyKeyFromRecord({ name: "Seetal" }), "stl");
+    assert.equal(companyKeyFromRecord({ name: "stl-archive" }), null);
     assert.equal(companyKeyFromRecord({ prefix: "SHMP" }), "shmp");
     assert.equal(access.ok, true);
     if (!access.ok) return;
@@ -221,13 +222,14 @@ describe("custom user access", () => {
     const companies = [
       { name: "STL" },
       { name: "Archived" },
+      { name: "stl-archive" },
       { name: "Sarvah" },
     ];
     assert.deepEqual(
       filterCompaniesForModule(companies, stockAccess.access, "stock-transfer").map(
         (company) => company.name,
       ),
-      ["STL", "Archived"],
+      ["STL", "Archived", "stl-archive"],
     );
     assert.deepEqual(
       filterCompaniesForModule(companies, stockAccess.access, "inventory").map(

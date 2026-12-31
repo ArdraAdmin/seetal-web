@@ -30,6 +30,11 @@ describe("company-scoped inventory upload", () => {
   it("matches Sarvah from the spreadsheet company name", () => {
     assert.equal(matchUploadCompany("Sarvah", companies)?._id, "sarvah-1");
     assert.equal(uploadCompanyKey(companies[1]), "sarvah");
+    assert.equal(uploadCompanyKey({ _id: "stl-1", name: "STL", prefix: "STL" }), "stl");
+    assert.equal(
+      uploadCompanyKey({ _id: "arch-1", name: "stl-archive", prefix: "stl-archive" }),
+      null,
+    );
   });
 
   it("keeps a Sarvah upload on Sarvah even when the sheet names Sarvah", () => {

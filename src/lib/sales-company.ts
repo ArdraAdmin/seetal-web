@@ -1,5 +1,5 @@
 import type { Product } from "./types";
-import { isArchivedCompany } from "./archived-company";
+import { isHoldingCompany } from "./archived-company";
 import { companyIds, stlCompanyId } from "./profiles";
 
 export interface SalesCompanyAccess {
@@ -121,7 +121,7 @@ export function isProductAllowed(product: Product, access: SalesCompanyAccess) {
   const name = productCompanyName(product);
   const company = product.company;
   if (
-    isArchivedCompany(
+    isHoldingCompany(
       company && typeof company === "object"
         ? company
         : { name },

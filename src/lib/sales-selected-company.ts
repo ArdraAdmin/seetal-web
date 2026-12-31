@@ -1,4 +1,5 @@
 import type { SalesCompanyAccess } from "./sales-company";
+import { isHoldingCompany } from "./archived-company";
 
 export type SalesCompanyKey = "stl" | "sarvah" | "shmp" | "shlaxmi";
 export type SalesInventoryKey = "stl" | "sarvah" | "shmp" | "shlaxmi";
@@ -179,6 +180,7 @@ function matchesCompanyKey(
   company: { name?: string; prefix?: string },
   key: SalesCompanyKey,
 ) {
+  if (isHoldingCompany(company)) return false;
   const aliases = COMPANY_ALIASES[key];
   return companyTokens(company).some((token) => {
     if (aliases.includes(token)) return true;

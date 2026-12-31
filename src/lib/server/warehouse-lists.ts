@@ -50,6 +50,9 @@ function companyLegalName(
   }
   if (token.includes("sarvah")) return "Sarvah Homes";
   if (token.includes("shmp")) return name || "SHMP";
+  if (token.includes("stlarchive") || token.includes("archived")) {
+    return name;
+  }
   if (
     !name ||
     token === "stl" ||
@@ -71,6 +74,9 @@ function customsCompanyLabel(
   if (token.includes("shlakshmi") || token.includes("shlaxmi")) return "SH Lakshmi";
   if (token.includes("sarvah")) return "Sarvah";
   if (token.includes("shmp")) return "SHMP";
+  if (token.includes("stlarchive") || token.includes("archived")) {
+    return text(company?.name) || "STL";
+  }
   return "STL";
 }
 

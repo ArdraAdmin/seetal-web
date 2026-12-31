@@ -18,7 +18,7 @@ import {
   shmpNavVisible,
   shmpRecordAllowed,
 } from "./shmp-permissions";
-import { isArchivedCompany } from "./archived-company";
+import { isHoldingCompany } from "./archived-company";
 import { isSuperAdminEmail } from "./super-admin-emails";
 
 export const CUSTOM_COMPANY_KEYS = ["stl", "sarvah", "shmp", "shlaxmi"] as const;
@@ -830,6 +830,7 @@ function normalizeCompanyToken(value: string) {
 
 function tokenMatches(key: CustomCompanyKey, token: string) {
   if (COMPANY_ALIASES[key].includes(token)) return true;
+  if (isHoldingCompany({ name: token, prefix: token })) return false;
   if (key === "stl" && token.startsWith("stl")) return true;
   if (key === "sarvah" && token.includes("sarvah")) return true;
   if (key === "shmp" && token.includes("shmp")) return true;
@@ -871,7 +872,7 @@ export function filterCompaniesForModule<
     if (
       moduleId === "stock-transfer" &&
       keys.size > 0 &&
-      isArchivedCompany(company)
+      isHoldingCompany(company)
     ) {
       return true;
     }
