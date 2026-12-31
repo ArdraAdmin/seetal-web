@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   collectableAmount,
   grvRemarkNote,
+  lineProductName,
   paymentActions,
   remainingAmount,
 } from "./invoice.ts";
@@ -66,6 +67,19 @@ describe("PDC payment actions", () => {
     assert.deepEqual(
       paymentActions({ remaining: 80, pdc: null, today: september3 }),
       { canComplete: true, canClear: false },
+    );
+  });
+});
+
+describe("invoice line names after a product is removed", () => {
+  it("reads the saved line snapshot when the product record is gone", () => {
+    assert.equal(
+      lineProductName({
+        product: "missing-product",
+        itemName: "Steel mug",
+        itemRef: "SH001",
+      }),
+      "Steel mug",
     );
   });
 });

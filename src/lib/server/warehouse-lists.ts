@@ -104,8 +104,8 @@ function cartonCount(order: Document, products: Map<string, Document>) {
       total += qty;
       continue;
     }
-    const product = products.get(String(asId(line.product) || ""));
-    const ratio = Number(product?.ratio) || 0;
+    const product = productForLine(line, products);
+    const ratio = Number(product?.ratio) || Number(line.ratio) || 0;
     total += ratio > 0 ? Math.ceil(qty / ratio) : qty;
   }
   if (computed) return total;
@@ -248,6 +248,27 @@ async function loadTodayOrders(
   return { orders, storeMap, productMap, companyMap };
 }
 
+function productForLine(
+  line: Document,
+  productMap: Map<string, Document>,
+): Document | null {
+  const live = productMap.get(String(asId(line.product) || ""));
+  if (live) return live;
+  const itemName = text(line.itemName);
+  const itemRef = text(line.itemRef);
+  if (!itemName && !itemRef) return null;
+  return {
+    _id: asId(line.product) || itemRef || itemName,
+    itemName,
+    itemRef,
+    unit: text(line.unit),
+    ratio: Number(line.ratio) || 0,
+    sellingPrice: Number(line.sellingPrice) || 0,
+    parentGroup: text(line.parentGroup),
+    country: text(line.country),
+  };
+}
+
 function companyForOrder(
   order: Document,
   productMap: Map<string, Document>,
@@ -258,7 +279,7 @@ function companyForOrder(
   const details = Array.isArray(order.productDetails) ? order.productDetails : [];
   for (const detail of details) {
     if (!detail || typeof detail !== "object") continue;
-    const product = productMap.get(String(asId((detail as Document).product) || ""));
+    const product = productForLine(detail as Document, productMap);
     const company = companyMap.get(String(asId(product?.company) || ""));
     if (company) return company;
   }
@@ -373,7 +394,7 @@ export async function buildWarehouseList(token: string | null, tag: string) {
         const qtyAv = Number(line.quantityAv) || 0;
         const qtyReq = Number(line.quantityReq) || 0;
         if (qtyAv !== 0 || qtyReq <= 0) continue;
-        const product = productMap.get(String(asId(line.product) || ""));
+        const product = productForLine(line, productMap);
         if (!product) continue;
         if (!reportDate) {
           const source = order.date ? new Date(String(order.date)) : new Date();
@@ -463,7 +484,7 @@ export async function buildWarehouseList(token: string | null, tag: string) {
     for (const detail of details) {
       if (!detail || typeof detail !== "object") continue;
       const line = detail as Document;
-      const product = productMap.get(String(asId(line.product) || ""));
+      const product = productForLine(line, productMap);
       if (!product) continue;
       const qty = Number(checked ? line.quantityAv : line.quantityReq) || 0;
       if (qty === 0) continue;

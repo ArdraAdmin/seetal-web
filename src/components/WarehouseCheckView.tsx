@@ -42,6 +42,8 @@ import {
   formatOrderDate,
   formatOrderPlacedLabel,
   invoiceLabel,
+  invoiceLowStockWarning,
+  invoiceStockShortages,
   isSundayDeliveryEnabled,
   lineIsChecked,
   normalizeDeliveryDateInput,
@@ -330,11 +332,18 @@ export function WarehouseCheckView() {
       toast("Invoice already generated", "info");
       return;
     }
+    if (!order.stockDeducted) {
+      const warning = invoiceLowStockWarning(invoiceStockShortages(lines));
+      if (warning && !confirm(warning)) return;
+    }
     setInvoicing(true);
     try {
       await generateWarehouseInvoice(order._id, user.id);
-      setOrder((prev) => (prev ? { ...prev, invoiceGenerated: true } : prev));
+      setOrder((prev) =>
+        prev ? { ...prev, invoiceGenerated: true, stockDeducted: true } : prev,
+      );
       toast("Invoice generated and emailed", "success");
+      await load();
     } catch (e) {
       toast(e instanceof Error ? e.message : "Could not generate invoice", "error");
     } finally {

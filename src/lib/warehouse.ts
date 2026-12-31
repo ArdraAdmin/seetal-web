@@ -96,30 +96,83 @@ export function checkFlagForStep(step: WarehouseCheckStep): "firstCheck" | "doub
 
 export function warehouseLineName(line: WarehouseCheckLine) {
   if (line.product && typeof line.product === "object") {
-    return line.product.itemName || line.product.itemRef || "Product";
+    return line.product.itemName || line.product.itemRef || line.itemName || line.itemRef || "Product";
   }
-  return "Product";
+  return line.itemName || line.itemRef || "Product";
 }
 
 export function warehouseLineRef(line: WarehouseCheckLine) {
   if (line.product && typeof line.product === "object") {
-    return line.product.itemRef || "";
+    return line.product.itemRef || line.itemRef || "";
   }
-  return "";
+  return line.itemRef || "";
 }
 
 export function warehouseLineUnit(line: WarehouseCheckLine) {
   if (line.product && typeof line.product === "object") {
-    return line.product.unit || "PCS";
+    return line.product.unit || line.unit || "PCS";
   }
-  return "PCS";
+  return line.unit || line.unitAv || line.unitReq || "PCS";
 }
 
 export function warehouseLineRatio(line: WarehouseCheckLine) {
   if (line.product && typeof line.product === "object") {
-    return Number(line.product.ratio) || 0;
+    return Number(line.product.ratio) || Number(line.ratio) || 0;
   }
-  return 0;
+  return Number(line.ratio) || 0;
+}
+
+function warehouseLineStockPieces(line: WarehouseCheckLine) {
+  if (!line.product || typeof line.product !== "object") return null;
+  const ratio = warehouseLineRatio(line) || 1;
+  const cartons = Number(line.product.inQty?.amountInCartons) || 0;
+  const units = Number(line.product.inQty?.amountInUnits) || 0;
+  return cartons * ratio + units;
+}
+
+function warehouseLineDeductPieces(line: WarehouseCheckLine) {
+  const qty = Number(line.quantityAv) || 0;
+  if (qty === 0) return 0;
+  const unit = String(line.unitAv || line.unitReq || "").toUpperCase();
+  if (unit === "CARTONS") return qty * (warehouseLineRatio(line) || 1);
+  return qty;
+}
+
+export type InvoiceStockShortage = {
+  name: string;
+  need: number;
+  have: number;
+};
+
+/** Lines whose available quantity is more than current stock. */
+export function invoiceStockShortages(
+  lines: WarehouseCheckLine[],
+): InvoiceStockShortage[] {
+  const shortages: InvoiceStockShortage[] = [];
+  for (const line of lines) {
+    const have = warehouseLineStockPieces(line);
+    if (have == null) continue;
+    const need = warehouseLineDeductPieces(line);
+    if (need <= 0 || have >= need) continue;
+    shortages.push({
+      name: warehouseLineName(line),
+      need,
+      have,
+    });
+  }
+  return shortages;
+}
+
+export function invoiceLowStockWarning(shortages: InvoiceStockShortage[]) {
+  if (!shortages.length) return "";
+  const rows = shortages
+    .map((row) => `${row.name}: need ${row.need}, stock ${row.have}`)
+    .join("\n");
+  return (
+    "Stock is low for:\n" +
+    rows +
+    "\n\nAfter this invoice, stock will go negative. Generate the invoice anyway?"
+  );
 }
 
 export function lineIsChecked(line: WarehouseCheckLine, step: WarehouseCheckStep) {

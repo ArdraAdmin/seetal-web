@@ -278,6 +278,10 @@ export interface WarehouseCheckProduct {
 
 export interface WarehouseCheckLine {
   product?: string | WarehouseCheckProduct;
+  itemName?: string;
+  itemRef?: string;
+  unit?: string;
+  ratio?: number;
   quantityReq?: number;
   quantityAv?: number;
   unitReq?: string;
@@ -303,6 +307,7 @@ export interface WarehouseCheckOrder {
   loadCheck?: boolean;
   unloaded?: boolean;
   invoiceGenerated?: boolean;
+  stockDeducted?: boolean;
   status?: string;
   isTempStore?: boolean;
   totalPkg?: number;
@@ -344,6 +349,10 @@ export interface GrvLineProduct {
 
 export interface GrvLine {
   product?: string | GrvLineProduct;
+  itemName?: string;
+  itemRef?: string;
+  unit?: string;
+  ratio?: number;
   categoryId?: string;
   storeCost?: number;
   aggregateCost?: number;
@@ -425,6 +434,8 @@ export interface ApprovalLineItem {
         ratio?: number;
         cartonRatioValue?: number;
       };
+  itemName?: string;
+  itemRef?: string;
   categoryId?: string;
   storeCost?: number;
   catalogStoreCost?: number;

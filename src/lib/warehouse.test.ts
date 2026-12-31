@@ -4,6 +4,8 @@ import {
   asDeliveredWarehouseOrder,
   formatDisplayDate,
   formatOrderPlacedLabel,
+  invoiceLowStockWarning,
+  invoiceStockShortages,
   normalizeDeliveryDateInput,
   ordersFromWarehousePayload,
   parseWarehouseListTab,
@@ -11,6 +13,7 @@ import {
   warehouseDeliveredDetailHref,
   warehouseDeliveredListHref,
   warehousePendingRange,
+  warehouseLineName,
   warehouseWorkDayRange,
 } from "./warehouse.ts";
 
@@ -173,6 +176,52 @@ describe("warehouseDeliveredDetailHref", () => {
   });
 });
 
+describe("invoiceStockShortages", () => {
+  const product = {
+    _id: "p1",
+    itemName: "Product A",
+    itemRef: "A-1",
+    ratio: 10,
+    inQty: { amountInCartons: 10, amountInUnits: 0 },
+  };
+
+  it("is empty when stock covers the available quantity", () => {
+    assert.deepEqual(
+      invoiceStockShortages([
+        { product, quantityAv: 5, unitAv: "CARTONS" },
+      ]),
+      [],
+    );
+  });
+
+  it("flags a line that would take stock negative", () => {
+    assert.deepEqual(
+      invoiceStockShortages([
+        { product, quantityAv: 12, unitAv: "CARTONS" },
+      ]),
+      [{ name: "Product A", need: 120, have: 100 }],
+    );
+  });
+
+  it("ignores a zero available quantity", () => {
+    assert.deepEqual(
+      invoiceStockShortages([
+        { product, quantityAv: 0, unitAv: "CARTONS" },
+      ]),
+      [],
+    );
+  });
+
+  it("warns that stock will go negative", () => {
+    const warning = invoiceLowStockWarning([
+      { name: "Product A", need: 120, have: 100 },
+    ]);
+    assert.match(warning, /Stock is low/);
+    assert.match(warning, /stock will go negative/);
+    assert.match(warning, /Product A: need 120, stock 100/);
+  });
+});
+
 describe("parseWarehouseListTab", () => {
   it("maps tab query values used by the warehouse list", () => {
     assert.equal(parseWarehouseListTab("2"), 2);
@@ -187,6 +236,19 @@ describe("parseWarehouseListTab", () => {
     assert.equal(
       warehouseDeliveredListHref("/admin/warehouse/"),
       "/admin/warehouse?tab=2",
+    );
+  });
+});
+
+describe("warehouse line names after a product is removed", () => {
+  it("reads the saved line snapshot when the product record is gone", () => {
+    assert.equal(
+      warehouseLineName({
+        product: "missing-product",
+        itemName: "Steel mug",
+        itemRef: "SH001",
+      }),
+      "Steel mug",
     );
   });
 });

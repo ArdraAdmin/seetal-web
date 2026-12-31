@@ -147,10 +147,11 @@ export function lineProductName(line: ApprovalLineItem) {
     return (
       line.product.itemName ||
       line.product.itemRef ||
+      String(line.itemName || line.itemRef || "").trim() ||
       "Product"
     );
   }
-  return "Product";
+  return String(line.itemName || line.itemRef || "").trim() || "Product";
 }
 
 export function lineProductId(line: ApprovalLineItem) {

@@ -90,7 +90,16 @@ export function isWithinDays(value: string | undefined, days: number | null) {
 
 export function lineProduct(line: GrvLine): GrvLineProduct | null {
   if (line.product && typeof line.product === "object") return line.product;
-  return null;
+  const itemName = String(line.itemName || "").trim();
+  const itemRef = String(line.itemRef || "").trim();
+  if (!itemName && !itemRef) return null;
+  return {
+    _id: typeof line.product === "string" ? line.product : undefined,
+    itemName: itemName || undefined,
+    itemRef: itemRef || undefined,
+    unit: String(line.unit || line.unitAv || "").trim() || undefined,
+    ratio: Number(line.ratio) || undefined,
+  };
 }
 
 export function lineProductId(line: GrvLine) {
