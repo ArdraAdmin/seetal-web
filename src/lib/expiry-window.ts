@@ -8,6 +8,14 @@ export const EID_ALERT_DAYS = 60;
 export const INSURANCE_ALERT_DAYS = 60;
 export const SHARJAH_ALERT_DAYS = EXPIRY_ALERT_DAYS;
 export const PASSPORT_ALERT_MONTHS = 6;
+/** SHMP mulkiya alerts stay on the shared 15-day window. */
+export const MULKYA_ALERT_DAYS = EXPIRY_ALERT_DAYS;
+/** Seetal mulkiya alerts warn 30 days ahead, including already expired. */
+export const STL_MULKYA_ALERT_DAYS = 30;
+
+export function mulkyaAlertDaysForSide(side: "stl" | "shmp" = "stl"): number {
+  return side === "shmp" ? MULKYA_ALERT_DAYS : STL_MULKYA_ALERT_DAYS;
+}
 
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})/;
 
@@ -141,12 +149,13 @@ export function mulkyaAlertsFromVehicles(
   }>,
   now = Date.now(),
   hrefBase = "/admin/vehicles",
+  days = STL_MULKYA_ALERT_DAYS,
 ): ExpiryAlertRow[] {
   const rows: ExpiryAlertRow[] = [];
   for (const vehicle of vehicles) {
     const id = String(vehicle._id || vehicle.id || "").trim();
     const daysRemaining = calendarDaysUntil(vehicle.mulkyaExpiry, now);
-    if (!id || daysRemaining == null || daysRemaining > EXPIRY_ALERT_DAYS) {
+    if (!id || daysRemaining == null || daysRemaining > days) {
       continue;
     }
     const number = vehicle.value == null || vehicle.value === "" ? "—" : String(vehicle.value);

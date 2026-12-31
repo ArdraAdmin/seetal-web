@@ -3,7 +3,7 @@ import { getStoredAuth } from "./auth";
 import { noteRejectedSession } from "./session";
 import { readCustomAccess } from "./custom-users";
 import { warehouseListFlagsFromRecord } from "./warehouse-list-access";
-import { mulkyaAlertsFromVehicles } from "./expiry-window";
+import { mulkyaAlertDaysForSide, mulkyaAlertsFromVehicles } from "./expiry-window";
 import type {
   Driver,
   FleetScope,
@@ -722,6 +722,7 @@ export async function getMulkyaAlerts(scope: FleetScope = "stl") {
       Array.isArray(vehicles) ? vehicles : [],
       Date.now(),
       scope === "shmp" ? "/shmp/vehicles" : "/admin/vehicles",
+      mulkyaAlertDaysForSide(scope),
     ),
   };
 }

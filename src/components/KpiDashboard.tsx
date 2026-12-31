@@ -36,11 +36,11 @@ import {
 } from "@/lib/admin-kpi";
 import {
   EID_ALERT_DAYS,
-  EXPIRY_ALERT_DAYS,
   INSURANCE_ALERT_DAYS,
   PASSPORT_ALERT_MONTHS,
   SHARJAH_ALERT_DAYS,
   VISA_ALERT_DAYS,
+  mulkyaAlertDaysForSide,
   documentAlertsFromDashboard,
   visaAlertsFromDashboard,
   type ExpiryAlertRow,
@@ -129,6 +129,7 @@ export function KpiDashboard({
   skuCount?: number | null;
 }) {
   const companyKey: CompanyKey = side;
+  const mulkyaAlertDays = mulkyaAlertDaysForSide(side);
   const cards = dashboardCardsForSide(side);
   const inventoryHref = dashboardInventoryHref(side);
   const storesHref = dashboardStoresHref(side);
@@ -440,8 +441,8 @@ export function KpiDashboard({
         open={openAlert === "mulkya"}
         onClose={() => setOpenAlert(null)}
         title="Mulkiya expiring"
-        subtitle={`Vehicles with mulkiya expiry in ${EXPIRY_ALERT_DAYS} days or less, including already expired.`}
-        empty={`No vehicles have mulkiya expiring in the next ${EXPIRY_ALERT_DAYS} days.`}
+        subtitle={`Vehicles with mulkiya expiry in ${mulkyaAlertDays} days or less, including already expired.`}
+        empty={`No vehicles have mulkiya expiring in the next ${mulkyaAlertDays} days.`}
         rows={mulkyaAlerts}
       />
       <ExpiryAlertDialog

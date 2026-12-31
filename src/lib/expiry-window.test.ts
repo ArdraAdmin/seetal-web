@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   EXPIRY_ALERT_DAYS,
+  MULKYA_ALERT_DAYS,
+  STL_MULKYA_ALERT_DAYS,
   calendarDaysUntil,
   dubaiDateOnly,
   expiryUrgencyLabel,
   isExpiringWithinDays,
+  mulkyaAlertDaysForSide,
   mulkyaAlertsFromVehicles,
   visaAlertHref,
   visaAlertsFromDashboard,
@@ -78,10 +81,20 @@ describe("expiry window", () => {
     );
   });
 
-  it("builds mulkiya alerts sorted by soonest expiry", () => {
+  it("warns Seetal mulkiya inside 30 days and SHMP inside 15", () => {
+    assert.equal(STL_MULKYA_ALERT_DAYS, 30);
+    assert.equal(MULKYA_ALERT_DAYS, 15);
+    assert.equal(mulkyaAlertDaysForSide("stl"), 30);
+    assert.equal(mulkyaAlertDaysForSide("shmp"), 15);
+    assert.equal(calendarDaysUntil("2026-11-26", NOW), 30);
+    assert.equal(calendarDaysUntil("2026-11-27", NOW), 31);
+  });
+
+  it("builds Seetal mulkiya alerts sorted by soonest expiry", () => {
     const rows = mulkyaAlertsFromVehicles(
       [
-        { _id: "late", value: 200, mulkyaExpiry: "2026-11-12" },
+        { _id: "too-far", value: 201, mulkyaExpiry: "2026-11-27" },
+        { _id: "edge", value: 200, mulkyaExpiry: "2026-11-26" },
         { _id: "soon", value: 37288, mulkyaExpiry: "2026-11-05" },
         { _id: "overdue", value: 100, mulkyaExpiry: "2026-10-20" },
         { _id: "none", value: 9, mulkyaExpiry: null },
@@ -90,11 +103,31 @@ describe("expiry window", () => {
     );
     assert.deepEqual(
       rows.map((row) => row.id),
-      ["overdue", "soon"],
+      ["overdue", "soon", "edge"],
     );
     assert.equal(rows[0].daysRemaining, -7);
     assert.equal(rows[1].href, "/admin/vehicles/soon");
     assert.equal(rows[1].title, "Vehicle #37288");
+    assert.equal(rows[2].daysRemaining, 30);
+  });
+
+  it("keeps SHMP mulkiya alerts on the 15-day window", () => {
+    const rows = mulkyaAlertsFromVehicles(
+      [
+        { _id: "late", value: 200, mulkyaExpiry: "2026-11-12" },
+        { _id: "soon", value: 37288, mulkyaExpiry: "2026-11-05" },
+        { _id: "overdue", value: 100, mulkyaExpiry: "2026-10-20" },
+        { _id: "none", value: 9, mulkyaExpiry: null },
+      ],
+      NOW,
+      "/shmp/vehicles",
+      mulkyaAlertDaysForSide("shmp"),
+    );
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      ["overdue", "soon"],
+    );
+    assert.equal(rows[1].href, "/shmp/vehicles/soon");
   });
 
   it("builds visa alerts from dashboard employees and users", () => {

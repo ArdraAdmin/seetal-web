@@ -2,6 +2,7 @@ import { ObjectId, type Collection } from "mongodb";
 import { getMongoClient, isDatabaseNotConfigured } from "./mongo";
 import { userIdFromAuthHeader } from "./password";
 import {
+  STL_MULKYA_ALERT_DAYS,
   mulkyaAlertsFromVehicles,
   type ExpiryAlertRow,
 } from "../expiry-window";
@@ -463,6 +464,8 @@ export async function listMulkyaExpiringSoon(
       mulkyaExpiry: row.mulkyaExpiry,
     })),
     now,
+    "/admin/vehicles",
+    STL_MULKYA_ALERT_DAYS,
   );
 }
 
