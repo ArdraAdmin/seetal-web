@@ -28,3 +28,28 @@ describe("order product picker search controls", () => {
     assert.match(source, /event\.stopPropagation\(\)/);
   });
 });
+
+describe("SHMP order edit product picker", () => {
+  it("loads this store's SHMP inventory instead of the sales catalogue cache", () => {
+    const picker = readFileSync(
+      new URL("../components/SalesOrderProductPicker.tsx", import.meta.url),
+      "utf8",
+    );
+    const shmpEdit = readFileSync(
+      new URL("../app/shmp/orders/[id]/edit/page.tsx", import.meta.url),
+      "utf8",
+    );
+    const salesEdit = readFileSync(
+      new URL("../app/sales/pending/[id]/edit/page.tsx", import.meta.url),
+      "utf8",
+    );
+    assert.match(shmpEdit, /shmpStoreInventory/);
+    assert.equal(salesEdit.includes("shmpStoreInventory"), false);
+    assert.match(picker, /shmpStoreInventory = false/);
+    assert.match(picker, /loadShmpStoreAssignedInventoryPage/);
+    assert.match(
+      picker,
+      /shmpStoreInventory\s*\?\s*await loadShmpStoreAssignedInventoryPage/,
+    );
+  });
+});

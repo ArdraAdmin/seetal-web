@@ -417,6 +417,7 @@ export default function ShmpOrderEditPage() {
             <SalesOrderProductPicker
               storeId={storeId}
               tempStore={Boolean(order.isTempStore)}
+              shmpStoreInventory
               onAdd={(product, quantity, unitReq) => {
                 const result = addProductToShmpEditLines(
                   lines,

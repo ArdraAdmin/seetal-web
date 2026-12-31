@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   createSalesProductCache,
   loadSalesInventoryUiPage,
+  loadShmpStoreAssignedInventoryPage,
   localSalesInventoryPage,
   SALES_INVENTORY_PAGE_SIZE,
   syncSalesInventory,
@@ -39,10 +40,13 @@ export function SalesOrderProductPicker({
   storeId,
   tempStore,
   onAdd,
+  shmpStoreInventory = false,
 }: {
   storeId: string;
   tempStore: boolean;
   onAdd: (product: Product, quantity: number, unitReq: string) => string | null;
+  /** SHMP admin order edit: always this store's manufacturing inventory. */
+  shmpStoreInventory?: boolean;
 }) {
   const { user } = useAuth();
   const cacheRef = useRef(createSalesProductCache());
@@ -56,7 +60,7 @@ export function SalesOrderProductPicker({
   const [appliedQuery, setAppliedQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [showMyProducts, setShowMyProducts] = useState(false);
-  const [shmpWorkspace, setShmpWorkspace] = useState(false);
+  const [shmpWorkspace, setShmpWorkspace] = useState(shmpStoreInventory);
 
   const load = useCallback(
     async (nextPage = 1, searchTag = "") => {
@@ -65,8 +69,9 @@ export function SalesOrderProductPicker({
       const tag = searchTag.trim();
       // SHMP uses store-assigned manufacturing inventory, not the company cache.
       const workspace = loadSalesWorkspace();
-      setShmpWorkspace(workspace === "shmp");
-      if (workspace !== "shmp") {
+      const useShmpStore = shmpStoreInventory || workspace === "shmp";
+      setShmpWorkspace(useShmpStore);
+      if (!useShmpStore) {
         const local = localSalesInventoryPage(nextPage, tag, "", "", storeId);
         if (local) {
           if (gen !== loadGen.current) return;
@@ -82,20 +87,30 @@ export function SalesOrderProductPicker({
       }
       setLoading(true);
       setError(null);
-      void syncSalesInventory(user.id);
+      if (!shmpStoreInventory) void syncSalesInventory(user.id);
       try {
-        const data = await loadSalesInventoryUiPage(
-          storeId,
-          user.id,
-          nextPage,
-          tag,
-          cacheRef.current,
-          tempStore,
-          "",
-          "",
-          "",
-          showMyProducts,
-        );
+        const data = shmpStoreInventory
+          ? await loadShmpStoreAssignedInventoryPage(
+              storeId,
+              user.id,
+              nextPage,
+              tag,
+              "",
+              "",
+              showMyProducts,
+            )
+          : await loadSalesInventoryUiPage(
+              storeId,
+              user.id,
+              nextPage,
+              tag,
+              cacheRef.current,
+              tempStore,
+              "",
+              "",
+              "",
+              showMyProducts,
+            );
         if (gen !== loadGen.current) return;
         setProducts(data.products);
         setHasNext(data.hasNext);
@@ -109,7 +124,7 @@ export function SalesOrderProductPicker({
         if (gen === loadGen.current) setLoading(false);
       }
     },
-    [storeId, tempStore, user?.id, showMyProducts],
+    [storeId, tempStore, user?.id, showMyProducts, shmpStoreInventory],
   );
 
   useEffect(() => {
@@ -118,11 +133,12 @@ export function SalesOrderProductPicker({
   }, [load]);
 
   useEffect(() => {
+    if (shmpStoreInventory) return;
     return onSalesAccessChange(() => {
       cacheRef.current = createSalesProductCache();
       void load(1, appliedRef.current);
     });
-  }, [load]);
+  }, [load, shmpStoreInventory]);
 
   return (
     <Card>
