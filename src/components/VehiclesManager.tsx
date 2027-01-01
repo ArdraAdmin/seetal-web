@@ -26,6 +26,7 @@ import {
   documentDrafts,
   documentUploads,
   EMPTY_VEHICLE_FORM,
+  SharjahPermitField,
   VehicleDocumentFields,
   VehicleProfileFields,
   type DocumentRow,
@@ -58,6 +59,10 @@ function extraLine(extras?: VehicleExtras) {
   }
   if (extras.insurancePremium != null) {
     bits.push(`Insurance ${salesMoney(Number(extras.insurancePremium))}`);
+  }
+  if (extras.sharjahExpiry) {
+    const expiry = formatDisplayDate(extras.sharjahExpiry);
+    if (expiry) bits.push(`Sharjah ${expiry}`);
   }
   const note = String(extras.note || "").trim();
   if (note) bits.push(note.length > 80 ? `${note.slice(0, 77)}…` : note);
@@ -95,6 +100,7 @@ export function VehiclesManager({
   const [form, setForm] = useState<VehicleFormState>(EMPTY_VEHICLE_FORM);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [photos, setPhotos] = useState<PhotoDraft[]>([]);
+  const [sharjahPermit, setSharjahPermit] = useState<File | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -148,9 +154,17 @@ export function VehiclesManager({
       purchaseFrom: form.purchaseFrom,
       mulkyaExpiry: form.mulkyaExpiry,
       insurancePremium: form.insurancePremium,
+      sharjahExpiry: form.sharjahExpiry,
       note: form.note,
       documents: documentDrafts(documents),
       photos: photoDrafts(photos),
+      sharjahPermit: sharjahPermit
+        ? {
+            name: sharjahPermit.name,
+            type: sharjahPermit.type,
+            size: sharjahPermit.size,
+          }
+        : null,
     });
     if (problem) {
       toast(problem, "error");
@@ -167,9 +181,11 @@ export function VehiclesManager({
         purchaseFrom: form.purchaseFrom,
         mulkyaExpiry: form.mulkyaExpiry,
         insurancePremium: form.insurancePremium,
+        sharjahExpiry: form.sharjahExpiry,
         note: form.note,
         documents: documentUploads(documents),
         photos: selectedPhotoFiles(photos),
+        sharjahPermit,
       });
       toast("Vehicle added", "success");
       closeForm();
@@ -185,6 +201,7 @@ export function VehiclesManager({
     setForm(EMPTY_VEHICLE_FORM);
     setDocuments([]);
     setPhotos([]);
+    setSharjahPermit(null);
     setShowForm(false);
   }
 
@@ -192,6 +209,7 @@ export function VehiclesManager({
     setForm(EMPTY_VEHICLE_FORM);
     setDocuments([]);
     setPhotos([]);
+    setSharjahPermit(null);
     setShowForm(true);
   }
 
@@ -261,6 +279,11 @@ export function VehiclesManager({
               drivers={assignableDrivers}
               disabled={saving}
               onChange={setForm}
+            />
+            <SharjahPermitField
+              file={sharjahPermit}
+              disabled={saving}
+              onChange={setSharjahPermit}
             />
             <VehicleDocumentFields
               rows={documents}

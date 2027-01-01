@@ -140,6 +140,36 @@ function compareAlerts(a: ExpiryAlertRow, b: ExpiryAlertRow) {
   return a.title.localeCompare(b.title);
 }
 
+export function sharjahPermitAlertsFromVehicles(
+  vehicles: Array<{
+    _id?: string;
+    id?: string;
+    value?: number | string;
+    sharjahExpiry?: string | Date | null;
+  }>,
+  now = Date.now(),
+  hrefBase = "/admin/vehicles",
+  days = SHARJAH_ALERT_DAYS,
+): ExpiryAlertRow[] {
+  const rows: ExpiryAlertRow[] = [];
+  for (const vehicle of vehicles) {
+    const id = String(vehicle._id || vehicle.id || "").trim();
+    const daysRemaining = calendarDaysUntil(vehicle.sharjahExpiry, now);
+    if (!id || daysRemaining == null || daysRemaining > days) {
+      continue;
+    }
+    const number = vehicle.value == null || vehicle.value === "" ? "—" : String(vehicle.value);
+    rows.push({
+      id,
+      title: `Vehicle #${number}`,
+      expiryDate: asDateOnly(vehicle.sharjahExpiry) || "",
+      daysRemaining,
+      href: `${hrefBase}/${id}`,
+    });
+  }
+  return rows.sort(compareAlerts);
+}
+
 export function mulkyaAlertsFromVehicles(
   vehicles: Array<{
     _id?: string;

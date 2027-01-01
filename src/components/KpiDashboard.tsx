@@ -97,6 +97,8 @@ export function KpiDashboard({
   onRetryStats,
   mulkyaAlerts = [],
   mulkyaLoading = false,
+  sharjahVehicleAlerts = [],
+  sharjahVehicleLoading = false,
   afterPerformance,
   beforeInsights,
   insightExtra,
@@ -118,6 +120,8 @@ export function KpiDashboard({
   onRetryStats: () => void;
   mulkyaAlerts?: ExpiryAlertRow[];
   mulkyaLoading?: boolean;
+  sharjahVehicleAlerts?: ExpiryAlertRow[];
+  sharjahVehicleLoading?: boolean;
   afterPerformance?: ReactNode;
   beforeInsights?: ReactNode;
   insightExtra?: ReactNode;
@@ -142,7 +146,14 @@ export function KpiDashboard({
       fieldId,
     );
   const [openAlert, setOpenAlert] = useState<
-    "mulkya" | "visa" | "passport" | "eid" | "insurance" | "sharjah" | null
+    | "mulkya"
+    | "vehicle-sharjah"
+    | "visa"
+    | "passport"
+    | "eid"
+    | "insurance"
+    | "sharjah"
+    | null
   >(null);
   const visaAlerts = useMemo(
     () => visaAlertsFromDashboard(kpi?.visaExpiry),
@@ -219,6 +230,7 @@ export function KpiDashboard({
   const showAttention =
     cards.attention &&
     (show("mulkiya") ||
+      show("vehicle-sharjah") ||
       show("visa") ||
       show("passport") ||
       show("eid") ||
@@ -377,6 +389,14 @@ export function KpiDashboard({
             onOpen={() => setOpenAlert("mulkya")}
           />
           ) : null}
+          {show("vehicle-sharjah") ? (
+          <AttentionCard
+            label="Vehicle Sharjah permit expiring"
+            icon={Car}
+            value={sharjahVehicleLoading ? undefined : sharjahVehicleAlerts.length}
+            onOpen={() => setOpenAlert("vehicle-sharjah")}
+          />
+          ) : null}
           {show("visa") ? (
           <AttentionCard
             label="Visa expiring"
@@ -444,6 +464,14 @@ export function KpiDashboard({
         subtitle={`Vehicles with mulkiya expiry in ${mulkyaAlertDays} days or less, including already expired.`}
         empty={`No vehicles have mulkiya expiring in the next ${mulkyaAlertDays} days.`}
         rows={mulkyaAlerts}
+      />
+      <ExpiryAlertDialog
+        open={openAlert === "vehicle-sharjah"}
+        onClose={() => setOpenAlert(null)}
+        title="Vehicle Sharjah permit expiring"
+        subtitle={`Vehicles with Sharjah permit expiry in ${SHARJAH_ALERT_DAYS} days or less, including already expired.`}
+        empty={`No vehicles have a Sharjah permit expiring in the next ${SHARJAH_ALERT_DAYS} days.`}
+        rows={sharjahVehicleAlerts}
       />
       <ExpiryAlertDialog
         open={openAlert === "visa"}

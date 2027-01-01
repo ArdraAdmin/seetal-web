@@ -5,7 +5,7 @@ import { KpiDashboard } from "@/components/KpiDashboard";
 import { TaskTodo } from "@/components/TaskTodo";
 import { useAuth } from "@/components/AuthProvider";
 import { useDubaiNow } from "@/components/StlFeatureUi";
-import { getMulkyaAlerts } from "@/lib/api";
+import { getVehicleExpiryAlerts } from "@/lib/api";
 import { getStoredAuth } from "@/lib/auth";
 import type { ExpiryAlertRow } from "@/lib/expiry-window";
 import { opsStatsFromDashboard } from "@/lib/admin-kpi";
@@ -24,6 +24,7 @@ import {
 type StlDashboardSnapshot = {
   kpi: AdminKpiDashboard;
   mulkyaAlerts: ExpiryAlertRow[];
+  sharjahVehicleAlerts: ExpiryAlertRow[];
 };
 
 export default function AdminDashboardPage() {
@@ -39,6 +40,7 @@ export default function AdminDashboardPage() {
   const view = live ?? cached?.data ?? null;
   const kpi = view?.kpi ?? null;
   const mulkyaAlerts = view?.mulkyaAlerts ?? [];
+  const sharjahVehicleAlerts = view?.sharjahVehicleAlerts ?? [];
   const kpiLoading = !kpi && (fetching || !kpiError);
   const stats = useMemo(() => opsStatsFromDashboard(kpi), [kpi]);
 
@@ -53,16 +55,20 @@ export default function AdminDashboardPage() {
 
     void (async () => {
       try {
-        const [data, mulkya] = await Promise.all([
+        const [data, vehicleAlerts] = await Promise.all([
           getAdminKpiDashboard(userIdForLoad, {
             companyKey: "stl",
             fresh: kpiEpoch > 0,
           }),
-          getMulkyaAlerts().catch(() => ({ vehicles: [] as ExpiryAlertRow[] })),
+          getVehicleExpiryAlerts().catch(() => ({
+            mulkya: [] as ExpiryAlertRow[],
+            sharjah: [] as ExpiryAlertRow[],
+          })),
         ]);
         const next = {
           kpi: data,
-          mulkyaAlerts: mulkya.vehicles || [],
+          mulkyaAlerts: vehicleAlerts.mulkya || [],
+          sharjahVehicleAlerts: vehicleAlerts.sharjah || [],
         };
         writeDashboardCache(cacheKey, next);
         if (cancelled) return;
@@ -97,6 +103,8 @@ export default function AdminDashboardPage() {
       onRetryStats={refresh}
       mulkyaAlerts={mulkyaAlerts}
       mulkyaLoading={!view && fetching}
+      sharjahVehicleAlerts={sharjahVehicleAlerts}
+      sharjahVehicleLoading={!view && fetching}
       beforeInsights={<TaskTodo portal="stl" />}
       />
     </div>

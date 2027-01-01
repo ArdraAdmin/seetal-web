@@ -75,12 +75,22 @@ export interface VehicleDocument {
   uploadedAt?: string;
 }
 
+export interface VehiclePermitFile {
+  _id: string;
+  fileName: string;
+  contentType?: string;
+  fileId: string;
+  uploadedAt?: string;
+}
+
 export interface VehicleExtras {
   purchaseYear?: number | null;
   price?: number | null;
   purchaseFrom?: string | null;
   mulkyaExpiry?: string | null;
   insurancePremium?: number | null;
+  sharjahExpiry?: string | null;
+  sharjahPermit?: VehiclePermitFile | null;
   note?: string | null;
   documents?: VehicleDocument[];
   photos?: FleetPhoto[];
@@ -196,6 +206,7 @@ export interface Product {
   artwork?: ProductArtworkFile[];
   company?: string | { _id?: string; name?: string; prefix?: string };
   storeItemCode?: string;
+  notes?: string;
   [key: string]: unknown;
 }
 

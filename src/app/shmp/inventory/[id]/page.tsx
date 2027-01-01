@@ -431,6 +431,18 @@ function InventoryItemDetail() {
                 value={product.isDisplay === false ? "Hidden" : "Visible"}
               />
               <DetailField label="Description" value={product.description} />
+              <div className="sm:col-span-2 lg:col-span-3">
+                <DetailField
+                  label="Notes"
+                  value={
+                    product.notes ? (
+                      <span className="whitespace-pre-wrap">{product.notes}</span>
+                    ) : (
+                      "—"
+                    )
+                  }
+                />
+              </div>
               <DetailField label="Dimensions" value={product.dimensions} />
               <DetailField label="Weight" value={product.weight} />
               <DetailField

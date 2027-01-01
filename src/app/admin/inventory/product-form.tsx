@@ -32,7 +32,13 @@ import { useToast } from "@/components/Toast";
 import { ProductArtworkField } from "@/components/ProductArtwork";
 import { ProductImageField } from "@/components/ProductImage";
 import { normalizeArtwork } from "@/lib/product-artwork";
-import { Card, PrimaryButton, SecondaryButton, TextField } from "@/components/ui";
+import { Card, FieldLabel, PrimaryButton, SecondaryButton, TextField } from "@/components/ui";
+import {
+  PRODUCT_NOTES_MAX,
+  normalizeProductNotes,
+  notesFromProduct,
+  productNotesError,
+} from "@/lib/product-notes";
 import { useAuth } from "@/components/AuthProvider";
 import { filterCompaniesForModule, portalFieldVisible } from "@/lib/custom-users";
 import {
@@ -113,6 +119,7 @@ const EMPTY_FORM = {
   amountInUnits: "0",
   sellingPrice: "0",
   isDisplay: true,
+  notes: "",
 };
 
 function nestedCategory(product?: Product | null) {
@@ -211,6 +218,7 @@ function formFromProduct(product: Product, groups: CategoryGroup[] = []) {
     ),
     sellingPrice: String(product.sellingPrice ?? 0),
     isDisplay: Boolean(product.isDisplay ?? true),
+    notes: notesFromProduct(product),
   };
 }
 
@@ -428,6 +436,11 @@ export function ProductForm({
       toast("Select a company", "info");
       return;
     }
+    const notesError = productNotesError(form.notes);
+    if (notesError) {
+      toast(notesError, "error");
+      return;
+    }
     setSaving(true);
     setExistsError(null);
     try {
@@ -457,6 +470,7 @@ export function ProductForm({
             sellingPrice: Number(form.sellingPrice),
             isDisplay: form.isDisplay,
             company: form.company,
+            notes: normalizeProductNotes(form.notes),
           }
         : {
             productId: product?._id ?? "",
@@ -471,6 +485,7 @@ export function ProductForm({
             sellingPrice: Number(form.sellingPrice),
             isDisplay: form.isDisplay,
             company: form.company,
+            notes: normalizeProductNotes(form.notes),
           };
       if (editing) {
         await updateProduct(payload);
@@ -686,6 +701,17 @@ export function ProductForm({
             }
           />
           Display in catalog
+        </label>
+        <label className="block space-y-1.5 sm:col-span-2 lg:col-span-3">
+          <FieldLabel label="Notes" optional />
+          <textarea
+            value={form.notes}
+            onChange={(e) => setForm({ ...form, notes: e.target.value })}
+            rows={4}
+            maxLength={PRODUCT_NOTES_MAX}
+            className="w-full rounded-lg border border-line bg-white px-3 py-2 text-base text-ink outline-none placeholder:text-slate-400 focus:border-brand focus:ring-1 focus:ring-brand sm:text-sm"
+            placeholder="Optional notes for this item"
+          />
         </label>
         <ProductImageField
           itemName={form.itemName}

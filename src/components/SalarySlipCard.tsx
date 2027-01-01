@@ -12,7 +12,17 @@ import {
   skippedSalarySlipMessage,
 } from "@/lib/salary-slip-generate";
 import {
+  dubaiYearMonth,
+  joiningYearMonth,
+  salarySlipMonthKey,
+  salarySlipMonthLabel,
+  salarySlipUploadMonths,
+} from "@/lib/salary-slip-months";
+import {
   deleteStoredSalarySlip,
+  getEmployeeHr,
+  getHrStaffMember,
+  getHrStaffRecord,
   getSalarySlip,
   getStoredSalarySlips,
   saveStoredSalarySlip,
@@ -22,13 +32,8 @@ import {
 } from "@/lib/stl-features-api";
 
 function dubaiMonthValue(date = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Dubai",
-    year: "numeric",
-    month: "2-digit",
-  })
-    .format(date)
-    .slice(0, 7);
+  const current = dubaiYearMonth(date);
+  return salarySlipMonthKey(current.year, current.month);
 }
 
 function parseMonth(value: string) {
@@ -38,6 +43,23 @@ function parseMonth(value: string) {
   const month = Number(match[2]);
   if (month < 1 || month > 12) return null;
   return { year, month };
+}
+
+async function loadPersonJoiningDate(
+  userId: string,
+  kind: "user" | "staff" | "employee",
+  personId: string,
+) {
+  if (kind === "staff") {
+    const record = await getHrStaffRecord(userId, personId);
+    return record.joiningDate ?? null;
+  }
+  if (kind === "employee") {
+    const record = await getEmployeeHr(userId, personId);
+    return record.joiningDate ?? null;
+  }
+  const record = await getHrStaffMember(userId, personId);
+  return record.joiningDate ?? null;
 }
 
 function MoneyRow({
@@ -73,11 +95,14 @@ export function SalarySlipCard({
   const [month, setMonth] = useState(() => dubaiMonthValue());
   const [slip, setSlip] = useState<SalarySlip | null>(null);
   const [stored, setStored] = useState<StoredSalarySlip[]>([]);
+  const [joiningDate, setJoiningDate] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [storedError, setStoredError] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const [joiningLoading, setJoiningLoading] = useState(true);
+  const [joiningError, setJoiningError] = useState<string | null>(null);
+  const [busyMonth, setBusyMonth] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<"upload" | "remove" | null>(null);
   const [generating, setGenerating] = useState(false);
 
   const load = useCallback(async () => {
@@ -167,46 +192,96 @@ export function SalarySlipCard({
     };
   }, [user, personId, kind]);
 
-  const period = parseMonth(month);
-  const uploaded = period
-    ? stored.find((item) => item.year === period.year && item.month === period.month)
-    : undefined;
+  const loadJoiningDate = useCallback(async () => {
+    if (!user?.id || !personId) return;
+    setJoiningLoading(true);
+    setJoiningError(null);
+    try {
+      setJoiningDate(await loadPersonJoiningDate(user.id, kind, personId));
+    } catch (err) {
+      setJoiningDate(null);
+      setJoiningError(err instanceof Error ? err.message : "Failed to load joining date");
+    } finally {
+      setJoiningLoading(false);
+    }
+  }, [user, personId, kind]);
 
-  async function onUploadSlip(file: File) {
-    if (!user?.id || !period) return;
-    setUploading(true);
+  useEffect(() => {
+    let cancelled = false;
+    if (!user?.id || !personId) return undefined;
+    void Promise.resolve().then(() => {
+      if (cancelled) return;
+      setJoiningLoading(true);
+      setJoiningError(null);
+      void loadPersonJoiningDate(user.id, kind, personId)
+        .then((next) => {
+          if (!cancelled) {
+            setJoiningDate(next);
+            setJoiningError(null);
+          }
+        })
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setJoiningDate(null);
+            setJoiningError(err instanceof Error ? err.message : "Failed to load joining date");
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setJoiningLoading(false);
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, personId, kind]);
+
+  const period = parseMonth(month);
+  const uploadMonths = salarySlipUploadMonths(joiningDate);
+  const joinedMonth = joiningYearMonth(joiningDate);
+  const busy = busyMonth != null;
+
+  async function onUploadSlip(year: number, monthNumber: number, file: File) {
+    if (!user?.id) return;
+    const key = salarySlipMonthKey(year, monthNumber);
+    setBusyMonth(key);
+    setBusyAction("upload");
     try {
       const saved = await uploadHrFile(user.id, file);
       const result = await saveStoredSalarySlip(
         user.id,
         kind,
         personId,
-        period.year,
-        period.month,
+        year,
+        monthNumber,
         saved,
       );
       setStored(result.slips || []);
       setStoredError(null);
-      toast("Salary slip uploaded", "success");
+      toast(`Salary slip uploaded for ${salarySlipMonthLabel(year, monthNumber)}`, "success");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Upload failed", "error");
     } finally {
-      setUploading(false);
+      setBusyMonth(null);
+      setBusyAction(null);
     }
   }
 
-  async function onRemoveSlip() {
-    if (!user?.id || !period || !uploaded) return;
-    if (!confirm(`Remove the salary slip for ${String(period.month).padStart(2, "0")}/${period.year}?`)) return;
-    setRemoving(true);
+  async function onRemoveSlip(year: number, monthNumber: number) {
+    if (!user?.id) return;
+    const label = salarySlipMonthLabel(year, monthNumber);
+    if (!confirm(`Remove the salary slip for ${label}?`)) return;
+    const key = salarySlipMonthKey(year, monthNumber);
+    setBusyMonth(key);
+    setBusyAction("remove");
     try {
-      const result = await deleteStoredSalarySlip(user.id, kind, personId, period.year, period.month);
+      const result = await deleteStoredSalarySlip(user.id, kind, personId, year, monthNumber);
       setStored(result.slips || []);
       toast("Salary slip removed", "success");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Failed to remove salary slip", "error");
     } finally {
-      setRemoving(false);
+      setBusyMonth(null);
+      setBusyAction(null);
     }
   }
 
@@ -349,54 +424,90 @@ export function SalarySlipCard({
         </div>
       ) : null}
       <section className="mt-5 border-t border-line pt-4">
-        <h3 className="text-sm font-semibold text-ink">Previous salary slip</h3>
+        <h3 className="text-sm font-semibold text-ink">Old salary slips</h3>
         <p className="mt-1 text-xs text-slate-500">
-          Upload a slip for this month. The file is stored privately.
+          Upload one slip for each month from the joining month through this month. Files are stored privately.
         </p>
-        {storedError ? <p className="mt-2 text-xs text-red-700">{storedError}</p> : null}
-        {uploaded ? (
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-            {uploaded.file.url ? (
-              <a
-                href={uploaded.file.url}
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-brand-dark underline"
-              >
-                {uploaded.file.fileName}
-              </a>
-            ) : (
-              <span className="font-medium text-ink">{uploaded.file.fileName}</span>
-            )}
-            <button
-              type="button"
-              className="text-xs text-red-700 underline disabled:opacity-50"
-              disabled={removing || uploading}
-              onClick={() => void onRemoveSlip()}
-            >
-              {removing ? "Removing…" : "Remove"}
+        {joiningLoading ? (
+          <p className="mt-3 text-sm text-slate-500">Loading joining date…</p>
+        ) : joiningError ? (
+          <div className="mt-3">
+            <p className="text-xs text-red-700">{joiningError}</p>
+            <button type="button" className="mt-2 text-xs underline" onClick={() => void loadJoiningDate()}>
+              Retry
             </button>
           </div>
+        ) : !joinedMonth ? (
+          <p className="mt-3 text-sm text-slate-500">
+            Set the joining date first to upload salary slips by month.
+          </p>
+        ) : uploadMonths.length === 0 ? (
+          <p className="mt-3 text-sm text-slate-500">
+            Salary slip uploads start from {salarySlipMonthLabel(joinedMonth.year, joinedMonth.month)}.
+          </p>
         ) : (
-          <p className="mt-3 text-sm text-slate-500">No slip uploaded for this month.</p>
+          <ul className="mt-3 max-h-[28rem] divide-y divide-line overflow-y-auto rounded-xl border border-line">
+            {uploadMonths.map((item) => {
+              const uploaded = stored.find(
+                (slipRow) => slipRow.year === item.year && slipRow.month === item.month,
+              );
+              const rowBusy = busyMonth === item.key;
+              return (
+                <li key={item.key} className="flex flex-col gap-3 px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-ink">{item.label}</p>
+                    {uploaded ? (
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-sm">
+                        {uploaded.file.url ? (
+                          <a
+                            href={uploaded.file.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="font-medium text-brand-dark underline"
+                          >
+                            {uploaded.file.fileName}
+                          </a>
+                        ) : (
+                          <span className="font-medium text-ink">{uploaded.file.fileName}</span>
+                        )}
+                        <button
+                          type="button"
+                          className="text-xs text-red-700 underline disabled:opacity-50"
+                          disabled={busy}
+                          onClick={() => void onRemoveSlip(item.year, item.month)}
+                        >
+                          {rowBusy && busyAction === "remove" ? "Removing…" : "Remove"}
+                        </button>
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-xs text-slate-500">No slip uploaded</p>
+                    )}
+                  </div>
+                  <label className="block sm:w-64">
+                    <span className="mb-1.5 block text-[13px] font-medium text-slate-700">
+                      {uploaded ? `Replace ${item.label}` : `Upload ${item.label}`}
+                    </span>
+                    <input
+                      type="file"
+                      accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
+                      disabled={busy}
+                      className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border file:border-line file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium"
+                      onChange={(event) => {
+                        const selected = event.target.files?.[0];
+                        event.target.value = "";
+                        if (selected) void onUploadSlip(item.year, item.month, selected);
+                      }}
+                    />
+                    {rowBusy && busyAction === "upload" ? (
+                      <p className="mt-1 text-xs text-slate-500">Uploading…</p>
+                    ) : null}
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
         )}
-        <label className="mt-3 block">
-          <span className="mb-1.5 block text-[13px] font-medium text-slate-700">
-            {uploaded ? "Replace slip" : "Upload slip"}
-          </span>
-          <input
-            type="file"
-            accept="application/pdf,image/jpeg,image/png,image/webp,.pdf,.jpg,.jpeg,.png,.webp"
-            disabled={!period || uploading || removing}
-            className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border file:border-line file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium"
-            onChange={(event) => {
-              const selected = event.target.files?.[0];
-              event.target.value = "";
-              if (selected) void onUploadSlip(selected);
-            }}
-          />
-        </label>
-        {uploading ? <p className="mt-1 text-xs text-slate-500">Uploading…</p> : null}
+        {storedError ? <p className="mt-2 text-xs text-red-700">{storedError}</p> : null}
         {storedError ? (
           <button type="button" className="mt-2 text-xs underline" onClick={() => void loadStored()}>
             Retry

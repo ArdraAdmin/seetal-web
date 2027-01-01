@@ -10,6 +10,8 @@ import {
   isExpiringWithinDays,
   mulkyaAlertDaysForSide,
   mulkyaAlertsFromVehicles,
+  sharjahPermitAlertsFromVehicles,
+  SHARJAH_ALERT_DAYS,
   visaAlertHref,
   visaAlertsFromDashboard,
   documentAlertsFromDashboard,
@@ -128,6 +130,29 @@ describe("expiry window", () => {
       ["overdue", "soon"],
     );
     assert.equal(rows[1].href, "/shmp/vehicles/soon");
+  });
+
+  it("builds vehicle Sharjah permit alerts inside 15 days, including expired", () => {
+    assert.equal(SHARJAH_ALERT_DAYS, 15);
+    const rows = sharjahPermitAlertsFromVehicles(
+      [
+        { _id: "too-far", value: 201, sharjahExpiry: "2026-11-12" },
+        { _id: "edge", value: 200, sharjahExpiry: "2026-11-11" },
+        { _id: "soon", value: 37288, sharjahExpiry: "2026-11-05" },
+        { _id: "overdue", value: 100, sharjahExpiry: "2026-10-20" },
+        { _id: "none", value: 9, sharjahExpiry: null },
+      ],
+      NOW,
+      "/shmp/vehicles",
+    );
+    assert.deepEqual(
+      rows.map((row) => row.id),
+      ["overdue", "soon", "edge"],
+    );
+    assert.equal(rows[0].daysRemaining, -7);
+    assert.equal(rows[1].href, "/shmp/vehicles/soon");
+    assert.equal(rows[1].title, "Vehicle #37288");
+    assert.equal(rows[2].daysRemaining, 15);
   });
 
   it("builds visa alerts from dashboard employees and users", () => {

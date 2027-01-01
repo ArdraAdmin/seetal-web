@@ -1213,6 +1213,7 @@ export type ShmpInventoryProduct = {
   sellingPriceUnit?: string;
   isDisplay?: boolean;
   description?: string;
+  notes?: string;
   dimensions?: string;
   weight?: number;
   cartonWeight?: number;

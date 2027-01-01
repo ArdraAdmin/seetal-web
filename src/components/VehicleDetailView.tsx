@@ -12,7 +12,7 @@ import {
   getVehicleDetails,
   getVehicles,
 } from "@/lib/api";
-import type { Driver, FleetPhoto, FleetScope, Vehicle, VehicleDocument, VehicleExtras, VehicleMaintenance } from "@/lib/types";
+import type { Driver, FleetPhoto, FleetScope, Vehicle, VehicleDocument, VehicleExtras, VehicleMaintenance, VehiclePermitFile } from "@/lib/types";
 import { useAuth } from "@/components/AuthProvider";
 import { fleetActionOn, fleetRecordOn, type FleetPortal } from "@/lib/custom-users";
 import { useToast } from "@/components/Toast";
@@ -30,6 +30,7 @@ import {
   documentDrafts,
   documentUploads,
   InvoiceFileField,
+  SharjahPermitField,
   VehicleDocumentFields,
   VehicleProfileFields,
   type DocumentRow,
@@ -57,6 +58,7 @@ const EMPTY_FORM: FormState = {
   purchaseFrom: "",
   mulkyaExpiry: "",
   insurancePremium: "",
+  sharjahExpiry: "",
   note: "",
 };
 
@@ -73,6 +75,9 @@ function asForm(vehicle: Vehicle, extras: VehicleExtras): FormState {
       : "",
     insurancePremium:
       extras.insurancePremium == null ? "" : String(extras.insurancePremium),
+    sharjahExpiry: extras.sharjahExpiry
+      ? String(extras.sharjahExpiry).slice(0, 10)
+      : "",
     note: extras.note ?? "",
   };
 }
@@ -101,6 +106,9 @@ export function VehicleDetailView({
   const [savedPhotos, setSavedPhotos] = useState<FleetPhoto[]>([]);
   const [removedPhotoIds, setRemovedPhotoIds] = useState<string[]>([]);
   const [newPhotos, setNewPhotos] = useState<PhotoDraft[]>([]);
+  const [savedPermit, setSavedPermit] = useState<VehiclePermitFile | null>(null);
+  const [removePermit, setRemovePermit] = useState(false);
+  const [newPermit, setNewPermit] = useState<File | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -145,6 +153,9 @@ export function VehicleDetailView({
       setSavedPhotos(details.extras?.photos ?? found.photos ?? []);
       setRemovedPhotoIds([]);
       setNewPhotos([]);
+      setSavedPermit(details.extras?.sharjahPermit ?? found.sharjahPermit ?? null);
+      setRemovePermit(false);
+      setNewPermit(null);
       setMaintenance(details.maintenance || []);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load vehicle");
@@ -223,11 +234,15 @@ export function VehicleDetailView({
       purchaseFrom: form.purchaseFrom,
       mulkyaExpiry: form.mulkyaExpiry,
       insurancePremium: form.insurancePremium,
+      sharjahExpiry: form.sharjahExpiry,
       note: form.note,
       documents: documentDrafts(newDocuments),
       savedDocumentCount: visibleDocuments.length,
       photos: photoDrafts(newPhotos),
       savedPhotoCount: visiblePhotos.length,
+      sharjahPermit: newPermit
+        ? { name: newPermit.name, type: newPermit.type, size: newPermit.size }
+        : null,
     });
     if (problem) {
       toast(problem, "error");
@@ -244,11 +259,14 @@ export function VehicleDetailView({
         purchaseFrom: form.purchaseFrom,
         mulkyaExpiry: form.mulkyaExpiry,
         insurancePremium: form.insurancePremium,
+        sharjahExpiry: form.sharjahExpiry,
         note: form.note,
         documents: documentUploads(newDocuments),
         removeDocumentIds: removedIds,
         photos: selectedPhotoFiles(newPhotos),
         removePhotoIds: removedPhotoIds,
+        sharjahPermit: newPermit,
+        removeSharjahPermit: removePermit && !newPermit,
       });
       toast("Vehicle updated", "success");
       await load();
@@ -377,6 +395,17 @@ export function VehicleDetailView({
             drivers={assignableDrivers}
             disabled={saving || !canUpdate}
             onChange={setForm}
+          />
+          <SharjahPermitField
+            file={newPermit}
+            saved={savedPermit}
+            removed={removePermit}
+            disabled={saving || openingFile || !canUpdate}
+            onChange={setNewPermit}
+            onRemoveSaved={() => setRemovePermit(true)}
+            onRestoreSaved={() => setRemovePermit(false)}
+            onDownload={(fileId, fileName) => void onDownload(fileId, fileName)}
+            onView={(fileId, fileName) => void onView(fileId, fileName)}
           />
           <VehicleDocumentFields
             rows={newDocuments}

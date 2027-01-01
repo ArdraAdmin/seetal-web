@@ -17,6 +17,7 @@ export type VehicleFieldInput = {
   purchaseFrom: unknown;
   mulkyaExpiry: unknown;
   insurancePremium: unknown;
+  sharjahExpiry?: unknown;
   note?: unknown;
 };
 
@@ -27,6 +28,7 @@ export type ParsedVehicleFields = {
   purchaseFrom: string | null;
   mulkyaExpiry: string;
   insurancePremium: number;
+  sharjahExpiry: string | null;
   note: string;
 };
 
@@ -47,6 +49,7 @@ export type VehicleFormCheck = VehicleFieldInput & {
   savedDocumentCount?: number;
   photos?: UploadDraft[];
   savedPhotoCount?: number;
+  sharjahPermit?: UploadDraft | null;
 };
 
 export type MaintenanceFormCheck = {
@@ -219,6 +222,15 @@ export function invoiceFileError(file: UploadDraft | null): string | null {
   });
 }
 
+export function sharjahPermitFileError(file: UploadDraft | null): string | null {
+  if (!file || file.size <= 0) return null;
+  return fileRuleError(file, {
+    missing: "Upload a Sharjah permit",
+    tooLarge: "Sharjah permit must be 10 MB or smaller",
+    wrongType: "Sharjah permit must be a PDF, JPEG, PNG, or WebP file",
+  });
+}
+
 export function documentFileError(
   file: UploadDraft | null,
   name: string,
@@ -307,6 +319,7 @@ export function parseVehicleFields(
       "insurance premium",
       "Enter an insurance premium",
     ),
+    sharjahExpiry: optionalDate(input.sharjahExpiry, "Sharjah expiry"),
     note,
   };
 }
@@ -340,6 +353,8 @@ export function vehicleFormError(
       "vehicle",
     );
     if (photoError) throw new Error(photoError);
+    const permitError = sharjahPermitFileError(input.sharjahPermit ?? null);
+    if (permitError) throw new Error(permitError);
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : "Check the vehicle details";

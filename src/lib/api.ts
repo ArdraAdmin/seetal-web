@@ -3,7 +3,11 @@ import { getStoredAuth } from "./auth";
 import { noteRejectedSession } from "./session";
 import { readCustomAccess } from "./custom-users";
 import { warehouseListFlagsFromRecord } from "./warehouse-list-access";
-import { mulkyaAlertDaysForSide, mulkyaAlertsFromVehicles } from "./expiry-window";
+import {
+  mulkyaAlertDaysForSide,
+  mulkyaAlertsFromVehicles,
+  sharjahPermitAlertsFromVehicles,
+} from "./expiry-window";
 import type {
   Driver,
   FleetScope,
@@ -612,11 +616,14 @@ export type VehicleWriteInput = {
   purchaseFrom: string;
   mulkyaExpiry: string;
   insurancePremium: string;
+  sharjahExpiry?: string;
   note?: string;
   documents?: Array<{ name: string; file: File }>;
   removeDocumentIds?: string[];
   photos?: File[];
   removePhotoIds?: string[];
+  sharjahPermit?: File | null;
+  removeSharjahPermit?: boolean;
 };
 
 function vehicleFormData(input: VehicleWriteInput, vehicleId?: string) {
@@ -630,7 +637,14 @@ function vehicleFormData(input: VehicleWriteInput, vehicleId?: string) {
   body.set("purchaseFrom", input.purchaseFrom);
   body.set("mulkyaExpiry", input.mulkyaExpiry);
   body.set("insurancePremium", input.insurancePremium);
+  body.set("sharjahExpiry", input.sharjahExpiry ?? "");
   body.set("note", input.note ?? "");
+  if (input.sharjahPermit) {
+    body.set("sharjahPermitFile", input.sharjahPermit);
+  }
+  if (input.removeSharjahPermit) {
+    body.set("removeSharjahPermit", "1");
+  }
   for (const id of input.removeDocumentIds ?? []) {
     body.append("removeDocumentId", id);
   }
@@ -683,6 +697,9 @@ function vehicleExtrasForWrite(vehicle: Vehicle, extras?: VehicleExtras) {
       : "",
     insurancePremium:
       source.insurancePremium == null ? "" : String(source.insurancePremium),
+    sharjahExpiry: source.sharjahExpiry
+      ? String(source.sharjahExpiry).slice(0, 10)
+      : "",
     note: source.note ?? "",
   };
 }
@@ -724,6 +741,21 @@ export async function getMulkyaAlerts(scope: FleetScope = "stl") {
       scope === "shmp" ? "/shmp/vehicles" : "/admin/vehicles",
       mulkyaAlertDaysForSide(scope),
     ),
+  };
+}
+export async function getVehicleExpiryAlerts(scope: FleetScope = "stl") {
+  const vehicles = await getVehicles(scope);
+  const list = Array.isArray(vehicles) ? vehicles : [];
+  const hrefBase = scope === "shmp" ? "/shmp/vehicles" : "/admin/vehicles";
+  const now = Date.now();
+  return {
+    mulkya: mulkyaAlertsFromVehicles(
+      list,
+      now,
+      hrefBase,
+      mulkyaAlertDaysForSide(scope),
+    ),
+    sharjah: sharjahPermitAlertsFromVehicles(list, now, hrefBase),
   };
 }
 export const addVehicleMaintenance = (

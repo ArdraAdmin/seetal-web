@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
-import { getMulkyaAlerts } from "@/lib/api";
+import { getVehicleExpiryAlerts } from "@/lib/api";
 import {
   isFreshShmpInventory,
   shmpCategories,
@@ -75,6 +75,7 @@ type ShmpDashSnapshot = {
   licenseCount: number | null;
   approvalCount: number | null;
   mulkyaAlerts: ExpiryAlertRow[];
+  sharjahVehicleAlerts: ExpiryAlertRow[];
   ownProducts: ShmpInventoryProduct[];
   categoryNames: Record<string, string>;
   stock: { skus: number; value: number } | null;
@@ -138,6 +139,7 @@ export default function ShmpDashboardPage() {
   const licenseCount = view?.licenseCount ?? null;
   const approvalCount = view?.approvalCount ?? null;
   const mulkyaAlerts = view?.mulkyaAlerts ?? [];
+  const sharjahVehicleAlerts = view?.sharjahVehicleAlerts ?? [];
   const ownProducts = view?.ownProducts ?? [];
   const categoryNames = view?.categoryNames ?? {};
   const stock = view?.stock ?? null;
@@ -146,6 +148,8 @@ export default function ShmpDashboardPage() {
     (kpiPending && !kpi && !kpiError) || (!kpi && !kpiError && !data && !error);
   const stockLoading = stock == null && (stockPending || (!data && !error));
   const mulkyaLoading = mulkyaPending && mulkyaAlerts.length === 0;
+  const sharjahVehicleLoading =
+    mulkyaPending && sharjahVehicleAlerts.length === 0;
   const refreshing = summaryPending || kpiPending || stockPending || mulkyaPending;
 
   const reload = () => {
@@ -174,6 +178,7 @@ export default function ShmpDashboardPage() {
       licenseCount: null,
       approvalCount: null,
       mulkyaAlerts: [],
+      sharjahVehicleAlerts: [],
       ownProducts: [],
       categoryNames: {},
       stock: null,
@@ -221,13 +226,16 @@ export default function ShmpDashboardPage() {
         if (!cancelled) setKpiPending(false);
       });
 
-    const mulkyaTask = getMulkyaAlerts("shmp")
+    const mulkyaTask = getVehicleExpiryAlerts("shmp")
       .then((value) => {
-        publish({ mulkyaAlerts: value.vehicles || [] });
+        publish({
+          mulkyaAlerts: value.mulkya || [],
+          sharjahVehicleAlerts: value.sharjah || [],
+        });
       })
       .catch(() => {
         if (controller.signal.aborted) return;
-        publish({ mulkyaAlerts: [] });
+        publish({ mulkyaAlerts: [], sharjahVehicleAlerts: [] });
       })
       .finally(() => {
         if (!cancelled) setMulkyaPending(false);
@@ -490,6 +498,8 @@ export default function ShmpDashboardPage() {
         onRetryStats={reload}
         mulkyaAlerts={mulkyaAlerts}
         mulkyaLoading={mulkyaLoading}
+        sharjahVehicleAlerts={sharjahVehicleAlerts}
+        sharjahVehicleLoading={sharjahVehicleLoading}
         inventoryValue={stock ? stock.value : null}
         inventoryLoading={stockLoading}
         skuCount={stock ? stock.skus : null}

@@ -23,6 +23,7 @@ const MODULE_FIELDS: Record<string, string[]> = {
     "top-salesman",
     "sales-lost",
     "mulkiya",
+    "vehicle-sharjah",
     "visa",
     "passport",
     "eid",

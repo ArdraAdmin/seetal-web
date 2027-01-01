@@ -195,6 +195,20 @@ export default function InventoryItemPage() {
                 label="Display in catalog"
                 value={product.isDisplay === false ? "Hidden" : "Visible"}
               />
+              <div className="sm:col-span-2 lg:col-span-3">
+                <DetailField
+                  label="Notes"
+                  value={
+                    product.notes ? (
+                      <span className="whitespace-pre-wrap font-medium">
+                        {product.notes}
+                      </span>
+                    ) : (
+                      "—"
+                    )
+                  }
+                />
+              </div>
             </dl>
           </Card>
         </div>

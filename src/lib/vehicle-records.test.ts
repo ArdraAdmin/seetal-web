@@ -58,6 +58,52 @@ describe("vehicle form", () => {
     );
   });
 
+  it("keeps Sharjah permit and expiry optional and rejects bad values", () => {
+    assert.equal(vehicleFormError(validVehicle, NOW), null);
+    assert.equal(
+      vehicleFormError({ ...validVehicle, sharjahExpiry: "2027-03-01" }, NOW),
+      null,
+    );
+    assert.equal(
+      vehicleFormError(
+        {
+          ...validVehicle,
+          sharjahPermit: pdf,
+        },
+        NOW,
+      ),
+      null,
+    );
+    assert.equal(
+      vehicleFormError({ ...validVehicle, sharjahExpiry: "01-03-2027" }, NOW),
+      "Enter a valid Sharjah expiry",
+    );
+    assert.equal(
+      vehicleFormError(
+        {
+          ...validVehicle,
+          sharjahPermit: { name: "notes.txt", type: "text/plain", size: 20 },
+        },
+        NOW,
+      ),
+      "Sharjah permit must be a PDF, JPEG, PNG, or WebP file",
+    );
+    assert.equal(
+      vehicleFormError(
+        {
+          ...validVehicle,
+          sharjahPermit: {
+            name: "permit.pdf",
+            type: "application/pdf",
+            size: 10 * 1024 * 1024 + 1,
+          },
+        },
+        NOW,
+      ),
+      "Sharjah permit must be 10 MB or smaller",
+    );
+  });
+
   it("keeps purchase details optional and rejects invalid numbers", () => {
     assert.equal(
       vehicleFormError(

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect } from "react";
 import { X } from "lucide-react";
-import { fmtDateOnly } from "@/components/StlFeatureUi";
 import { expiryUrgencyLabel, type ExpiryAlertRow } from "@/lib/expiry-window";
+import { formatDisplayDate } from "@/lib/warehouse";
 
 export function ExpiryAlertDialog({
   title,
@@ -83,7 +83,7 @@ export function ExpiryAlertDialog({
                         </p>
                       ) : null}
                       <p className="mt-1 text-sm text-slate-600">
-                        {fmtDateOnly(row.expiryDate)}
+                        {formatDisplayDate(row.expiryDate) || "-"}
                       </p>
                     </div>
                     <span

@@ -1,7 +1,7 @@
 "use client";
 
 import { FieldLabel, SecondaryButton, TextField } from "@/components/ui";
-import type { Driver, VehicleDocument } from "@/lib/types";
+import type { Driver, VehicleDocument, VehiclePermitFile } from "@/lib/types";
 import { VEHICLE_FILE_ACCEPT } from "@/lib/vehicle-records";
 
 export type VehicleFormState = {
@@ -12,6 +12,7 @@ export type VehicleFormState = {
   purchaseFrom: string;
   mulkyaExpiry: string;
   insurancePremium: string;
+  sharjahExpiry: string;
   note: string;
 };
 
@@ -23,6 +24,7 @@ export const EMPTY_VEHICLE_FORM: VehicleFormState = {
   purchaseFrom: "",
   mulkyaExpiry: "",
   insurancePremium: "",
+  sharjahExpiry: "",
   note: "",
 };
 
@@ -186,6 +188,14 @@ export function VehicleProfileFields({
         disabled={disabled}
         placeholder="0.00"
       />
+      <TextField
+        label="Sharjah expiry"
+        type="date"
+        optional
+        value={form.sharjahExpiry}
+        onChange={(event) => set("sharjahExpiry", event.target.value)}
+        disabled={disabled}
+      />
       <label className="block space-y-1.5 sm:col-span-2">
         <FieldLabel label="Note" optional />
         <textarea
@@ -327,6 +337,97 @@ export function VehicleDocumentFields({
       >
         Add document
       </SecondaryButton>
+    </div>
+  );
+}
+
+export function SharjahPermitField({
+  file,
+  saved,
+  removed = false,
+  disabled,
+  onChange,
+  onRemoveSaved,
+  onRestoreSaved,
+  onDownload,
+  onView,
+}: {
+  file: File | null;
+  saved?: VehiclePermitFile | null;
+  removed?: boolean;
+  disabled?: boolean;
+  onChange: (file: File | null) => void;
+  onRemoveSaved?: () => void;
+  onRestoreSaved?: () => void;
+  onDownload?: (fileId: string, fileName: string) => void;
+  onView?: (fileId: string, fileName: string) => void;
+}) {
+  const showSaved = Boolean(saved) && !removed && !file;
+  return (
+    <div className="space-y-3 sm:col-span-2">
+      {showSaved && saved ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-line px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-ink">Sharjah permit</p>
+            <p className="truncate text-xs text-slate-500">{saved.fileName}</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <SecondaryButton
+              type="button"
+              disabled={disabled}
+              onClick={() => onView?.(saved.fileId, saved.fileName)}
+            >
+              View
+            </SecondaryButton>
+            <SecondaryButton
+              type="button"
+              disabled={disabled}
+              onClick={() => onDownload?.(saved.fileId, saved.fileName)}
+            >
+              Download
+            </SecondaryButton>
+            <SecondaryButton
+              type="button"
+              disabled={disabled}
+              onClick={() => onRemoveSaved?.()}
+            >
+              Remove
+            </SecondaryButton>
+          </div>
+        </div>
+      ) : null}
+
+      {saved && removed && !file ? (
+        <div className="flex flex-col gap-2 rounded-lg border border-dashed border-line px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-slate-500">
+            Sharjah permit will be removed when you save.
+          </p>
+          <SecondaryButton
+            type="button"
+            disabled={disabled}
+            onClick={() => onRestoreSaved?.()}
+          >
+            Undo
+          </SecondaryButton>
+        </div>
+      ) : null}
+
+      <UploadField
+        label={showSaved ? "Replace Sharjah permit" : "Sharjah permit"}
+        optional
+        file={file}
+        disabled={disabled}
+        onChange={onChange}
+      />
+      {file ? (
+        <SecondaryButton
+          type="button"
+          disabled={disabled}
+          onClick={() => onChange(null)}
+        >
+          Clear selected file
+        </SecondaryButton>
+      ) : null}
     </div>
   );
 }
