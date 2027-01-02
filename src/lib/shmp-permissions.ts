@@ -107,12 +107,11 @@ export const SHMP_DASHBOARD_FIELDS: ShmpField[] = [
   { id: "holiday", label: "On holiday today", group: "Today" },
   { id: "ready-cartons", label: "Cartons ready for delivery", group: "Today" },
   { id: "mulkiya", label: "Mulkiya expiring", group: "Needs attention" },
-  { id: "vehicle-sharjah", label: "Vehicle Sharjah permit expiring", group: "Needs attention" },
+  { id: "sharjah", label: "Sharjah permit expiring", group: "Needs attention" },
   { id: "visa", label: "Visa expiring", group: "Needs attention" },
   { id: "passport", label: "Passport expiring", group: "Needs attention" },
   { id: "eid", label: "EID expiring", group: "Needs attention" },
   { id: "insurance", label: "Insurance expiring", group: "Needs attention" },
-  { id: "sharjah", label: "Sharjah permit expiring", group: "Needs attention" },
   { id: "trade-license", label: "Trade license expiring", group: "Needs attention" },
   { id: "pending-approvals", label: "Pending approvals", group: "Needs attention" },
   { id: "stores", label: "Stores", group: "Operations" },
@@ -812,6 +811,9 @@ function cleanFields(moduleId: string, value: unknown) {
   const source = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
   const fields: Record<string, boolean> = {};
   for (const id of known) fields[id] = source[id] === true;
+  if (moduleId === "dashboard") {
+    fields.sharjah = source.sharjah === true || source["vehicle-sharjah"] === true;
+  }
   return fields;
 }
 

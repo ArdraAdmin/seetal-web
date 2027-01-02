@@ -163,12 +163,11 @@ export const SELLING_MODULE_FIELDS: Record<string, ModuleField[]> = {
     { id: "top-salesman", label: "Top salesman", group: "Performance" },
     { id: "sales-lost", label: "Sales lost", group: "Performance" },
     { id: "mulkiya", label: "Mulkiya expiring", group: "Needs attention" },
-    { id: "vehicle-sharjah", label: "Vehicle Sharjah permit expiring", group: "Needs attention" },
+    { id: "sharjah", label: "Sharjah permit expiring", group: "Needs attention" },
     { id: "visa", label: "Visa expiring", group: "Needs attention" },
     { id: "passport", label: "Passport expiring", group: "Needs attention" },
     { id: "eid", label: "EID expiring", group: "Needs attention" },
     { id: "insurance", label: "Insurance expiring", group: "Needs attention" },
-    { id: "sharjah", label: "Sharjah permit expiring", group: "Needs attention" },
     { id: "trade-license", label: "Trade license expiring", group: "Needs attention" },
     { id: "pending-approvals", label: "Pending approvals", group: "Needs attention" },
     { id: "users", label: "Users", group: "Operations" },
@@ -207,12 +206,11 @@ export const SHMP_MODULE_FIELDS: Record<string, ModuleField[]> = {
     { id: "holiday", label: "On holiday today", group: "Today" },
     { id: "ready-cartons", label: "Cartons ready for delivery", group: "Today" },
     { id: "mulkiya", label: "Mulkiya expiring", group: "Needs attention" },
-    { id: "vehicle-sharjah", label: "Vehicle Sharjah permit expiring", group: "Needs attention" },
+    { id: "sharjah", label: "Sharjah permit expiring", group: "Needs attention" },
     { id: "visa", label: "Visa expiring", group: "Needs attention" },
     { id: "passport", label: "Passport expiring", group: "Needs attention" },
     { id: "eid", label: "EID expiring", group: "Needs attention" },
     { id: "insurance", label: "Insurance expiring", group: "Needs attention" },
-    { id: "sharjah", label: "Sharjah permit expiring", group: "Needs attention" },
     { id: "trade-license", label: "Trade license expiring", group: "Needs attention" },
     { id: "pending-approvals", label: "Pending approvals", group: "Needs attention" },
     { id: "stores", label: "Stores", group: "Operations" },
@@ -385,7 +383,9 @@ export function sanitizeCustomAccess(
       ]),
     );
     const rawList = modulesInput[company];
-    const picked = Array.isArray(rawList) ? rawList.map((id) => String(id)) : [];
+    const picked = Array.isArray(rawList)
+      ? rawList.map((id) => remapDashboardField(String(id)))
+      : [];
     const next = [
       ...new Set(
         picked.filter((id) => allowed.has(id) || fieldTokenAllowed(company, id, knownFields)),
@@ -500,6 +500,10 @@ export function apiModuleKeysForAccess(access: CustomAccess): string[] {
   }
   if (!selling) keys.add("__none__");
   return [...keys];
+}
+
+function remapDashboardField(id: string) {
+  return id === "dashboard:vehicle-sharjah" ? "dashboard:sharjah" : id;
 }
 
 function fieldTokenAllowed(

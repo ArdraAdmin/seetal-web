@@ -287,6 +287,20 @@ describe("custom user access", () => {
     assert.equal(onlyPermit.ok, true);
     if (!onlyPermit.ok) return;
     assert.deepEqual(onlyPermit.access.modules.stl, ["hr", "hr:__none__"]);
+    const remappedSharjah = sanitizeCustomAccess({
+      companies: ["stl"],
+      modules: { stl: ["dashboard", "dashboard:vehicle-sharjah"] },
+    });
+    assert.equal(remappedSharjah.ok, true);
+    if (!remappedSharjah.ok) return;
+    assert.deepEqual(remappedSharjah.access.modules.stl, [
+      "dashboard",
+      "dashboard:sharjah",
+    ]);
+    assert.equal(
+      portalFieldVisible(remappedSharjah.access, "selling", "dashboard", "sharjah"),
+      true,
+    );
     assert.equal(portalFieldVisible(fields.access, "selling", "dashboard", "this-month"), true);
     assert.equal(portalFieldVisible(fields.access, "selling", "dashboard", "visa"), false);
     assert.equal(portalFieldVisible(null, "selling", "dashboard", "visa"), true);

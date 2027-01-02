@@ -17,6 +17,7 @@ import { TextField } from "@/components/ui";
 import { salesMoney } from "@/lib/sales";
 import {
   cachedShmpOrderDetail,
+  downloadShmpOrderBarcodes,
   downloadShmpOrderInvoice,
   shmpOrderDetail,
   shmpOrders,
@@ -116,6 +117,7 @@ function ShmpOrdersPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [deliverOrder, setDeliverOrder] = useState<OrdersBoardRow | null>(null);
   const [invoiceId, setInvoiceId] = useState<string | null>(null);
+  const [barcodeId, setBarcodeId] = useState<string | null>(null);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
   const [detailsById, setDetailsById] = useState<Record<string, OrderItemsDetail>>(
     {},
@@ -273,6 +275,24 @@ function ShmpOrdersPage() {
     }
   }
 
+  async function downloadBarcodes(order: OrdersBoardRow) {
+    const id = String(order._id || "");
+    if (!id || barcodeId) return;
+    setBarcodeId(id);
+    setError(null);
+    try {
+      const name = String(order.tempOrderInvoiceNo || id).replace(
+        /[\\/:*?"<>|]+/g,
+        "-",
+      );
+      await downloadShmpOrderBarcodes(id, `${name}-barcodes.pdf`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not download barcodes");
+    } finally {
+      setBarcodeId(null);
+    }
+  }
+
   const active = SECTIONS.find((item) => item.id === section) || SECTIONS[0];
 
   return (
@@ -373,7 +393,7 @@ function ShmpOrdersPage() {
                           {String(order.tempOrderInvoiceNo || order._id)}
                         </p>
                       </div>
-                      <div className="shrink-0 text-right">
+                      <div className="max-w-[14rem] shrink-0 text-right">
                         {order.status ? (
                           <span
                             className={`inline-flex rounded-full px-2 py-0.5 text-xs font-semibold ${orderStatusClass(order.status)}`}
@@ -386,22 +406,32 @@ function ShmpOrdersPage() {
                             {salesMoney(orderPayableAmount(order))}
                           </p>
                         ) : null}
+                        <p className="mt-0.5 text-xs text-slate-600">
+                          {cartonProgressLabel(order.dispatch)}
+                        </p>
                       </div>
                     </div>
-                    <p className="mt-2 text-xs text-slate-600">
-                      {cartonProgressLabel(order.dispatch)}
-                    </p>
                   </Link>
                   <div className="mt-3 flex flex-wrap justify-end gap-2">
                     {canDownloadInvoice ? (
-                      <button
-                        type="button"
-                        disabled={invoiceId === id}
-                        onClick={() => void downloadInvoice(order)}
-                        className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold disabled:opacity-60"
-                      >
-                        {invoiceId === id ? "Downloading…" : "Invoice"}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          disabled={invoiceId === id}
+                          onClick={() => void downloadInvoice(order)}
+                          className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                        >
+                          {invoiceId === id ? "Downloading…" : "Invoice"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={barcodeId === id}
+                          onClick={() => void downloadBarcodes(order)}
+                          className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-semibold disabled:opacity-60"
+                        >
+                          {barcodeId === id ? "Downloading…" : "Download barcode"}
+                        </button>
+                      </>
                     ) : null}
                     {section === "ready" ? (
                       <button
@@ -455,6 +485,10 @@ function ShmpOrdersPage() {
                           <ShmpOrderItemsList
                             lines={detail?.lines}
                             productDetails={detail?.order?.productDetails}
+                            orderId={id}
+                            invoiceNo={String(order.tempOrderInvoiceNo || id)}
+                            canDownloadBarcode={canDownloadInvoice}
+                            onError={setError}
                           />
                         </>
                       )}

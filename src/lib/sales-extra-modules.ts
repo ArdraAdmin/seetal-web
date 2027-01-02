@@ -23,12 +23,11 @@ const MODULE_FIELDS: Record<string, string[]> = {
     "top-salesman",
     "sales-lost",
     "mulkiya",
-    "vehicle-sharjah",
+    "sharjah",
     "visa",
     "passport",
     "eid",
     "insurance",
-    "sharjah",
     "trade-license",
     "pending-approvals",
     "users",
@@ -53,7 +52,8 @@ export function sanitizeSalesExtraModules(value: unknown): string[] {
   const modules: string[] = [];
   const tokens: string[] = [];
   for (const item of value) {
-    const id = String(item ?? "").trim();
+    const rawId = String(item ?? "").trim();
+    const id = rawId === "dashboard:vehicle-sharjah" ? "dashboard:sharjah" : rawId;
     if (!id || seen.has(id)) continue;
     if (MODULE_IDS.has(id)) {
       seen.add(id);

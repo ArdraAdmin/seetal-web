@@ -1,5 +1,5 @@
 /** One dashboard snapshot per person, reused until the next Dubai day or a manual refresh. */
-export const DASHBOARD_CACHE_VERSION = 3;
+export const DASHBOARD_CACHE_VERSION = 4;
 
 export type DashboardCacheRecord<T> = {
   savedAt: number;
@@ -7,7 +7,8 @@ export type DashboardCacheRecord<T> = {
   data: T;
 };
 
-type StoreLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+type StoreLike = Pick<Storage, "getItem" | "setItem" | "removeItem"> &
+  Partial<Pick<Storage, "key" | "length">>;
 
 const DUBAI_OFFSET_MS = 4 * 60 * 60 * 1000;
 
@@ -83,5 +84,26 @@ export function writeDashboardCache<T>(
 
 export function resetDashboardCache() {
   memory.clear();
+}
+
+/** Drop saved dashboard snapshots so the next visit reloads vehicle expiry counts. */
+export function invalidateDashboardCache(
+  storage: StoreLike | null = browserStore(),
+) {
+  for (const key of [...memory.keys()]) {
+    if (key.startsWith("dashboard.")) memory.delete(key);
+  }
+  if (!storage) return;
+  try {
+    const keys: string[] = [];
+    const length = storage.length ?? 0;
+    for (let index = 0; index < length; index += 1) {
+      const key = storage.key?.(index);
+      if (key?.startsWith("dashboard.")) keys.push(key);
+    }
+    for (const key of keys) storage.removeItem(key);
+  } catch {
+    // Private mode or a blocked store should not stop the vehicle save.
+  }
 }
 

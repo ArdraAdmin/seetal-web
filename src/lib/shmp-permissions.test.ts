@@ -557,4 +557,18 @@ describe("SHMP permission grants", () => {
       ids: [],
     });
   });
+
+  it("keeps the Sharjah dashboard card when an older vehicle grant is saved", () => {
+    const saved = sanitizeShmpPermissions({
+      version: 1,
+      shmp: {
+        dashboard: { fields: { "vehicle-sharjah": true, mulkiya: true } },
+      },
+    });
+    assert.equal(saved.ok, true);
+    if (!saved.ok) return;
+    assert.equal(saved.permissions.shmp.dashboard?.fields.sharjah, true);
+    assert.equal(saved.permissions.shmp.dashboard?.fields.mulkiya, true);
+    assert.equal(saved.permissions.shmp.dashboard?.fields["vehicle-sharjah"], undefined);
+  });
 });

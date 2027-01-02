@@ -13,6 +13,7 @@ import {
 } from "@/components/ui";
 import { getCompanies } from "@/lib/api";
 import {
+  approvalProductLabel,
   formatRmDate,
   formatRmDateTime,
   formatRmQty,
@@ -69,13 +70,6 @@ function packagingUsageRow(row: PackagingUsageEntry): PackStockUsageEntry {
       quantity: row.quantity,
     },
   };
-}
-
-function productName(
-  value: { itemName?: string; itemRef?: string } | string | null | undefined,
-) {
-  if (!value || typeof value === "string") return "Item";
-  return value.itemName || value.itemRef || "Item";
 }
 
 export default function ShmpRmPage() {
@@ -271,7 +265,7 @@ export default function ShmpRmPage() {
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-medium text-ink">
-                        {orderInvoice(row.order) || "Order"} · {productName(row.product)}
+                        {orderInvoice(row.order) || "Order"} · {approvalProductLabel(row.product)}
                       </p>
                       <p className="mt-1 text-sm text-slate-600">
                         {formatRmQty(Number(row.cartonQty) || 0)} cartons packed

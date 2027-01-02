@@ -1,4 +1,10 @@
 import type { ShmpAttendanceRow, ShmpProductionLogsResponse } from "./shmp-api";
+import {
+  addedHrStaffOnly,
+  hrPeopleMissingFromAttendance,
+  productionShadowEmployees,
+} from "./hr-scope";
+import { formatDisplayDate } from "./warehouse";
 
 type ShmpProductionLog = {
   entryId?: string;
@@ -147,13 +153,26 @@ export function monthBoundsIso(monthValue: string) {
 
 export function formatIsoDateLabel(iso: string) {
   if (!isCalendarDate(iso)) return iso;
-  const [year, month, day] = iso.split("-").map(Number);
-  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  return formatDisplayDate(iso) || iso;
+}
+
+/** Inclusive report window. Current and future months stop at today in Dubai. */
+export function attendanceReportRange(
+  kind: "daily" | "monthly",
+  day: string,
+  month: string,
+  today = dubaiToday(),
+) {
+  if (kind === "daily") {
+    if (!isCalendarDate(day) || day > today) return null;
+    return { from: day, to: day };
+  }
+  const bounds = monthBoundsIso(month);
+  if (!bounds || bounds.from > today) return null;
+  return {
+    from: bounds.from,
+    to: bounds.to > today ? today : bounds.to,
+  };
 }
 
 export function formatMonthLabel(monthValue: string) {
@@ -174,19 +193,16 @@ function dubaiClock(date: Date) {
 }
 
 export function formatDubaiStamp(date: Date) {
-  const day = part(date, "day", { day: "numeric" });
-  const month = part(date, "month", { month: "short" });
-  const year = part(date, "year", { year: "numeric" });
-  return `${day} ${month} ${year}, ${dubaiClock(date)} Dubai`;
+  const day = formatDisplayDate(date.toISOString());
+  return day ? `${day} · ${dubaiClock(date)}` : dubaiClock(date);
 }
 
 export function formatDubaiDateTime(value?: string | null) {
   if (!value) return "-";
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return "-";
-  const day = part(parsed, "day", { day: "2-digit" });
-  const month = part(parsed, "month", { month: "short" });
-  return `${day} ${month} ${dubaiClock(parsed)}`;
+  const day = formatDisplayDate(parsed.toISOString());
+  return day ? `${day} · ${dubaiClock(parsed)}` : dubaiClock(parsed);
 }
 
 export function dubaiDateKey(value?: string | Date | null) {
@@ -493,6 +509,16 @@ export function attendancePersonFromRow(row: ShmpAttendanceRow) {
           : "Worker",
     };
   }
+  const staff = row.staff;
+  if (staff) {
+    const id = typeof staff === "object" ? String(staff._id || "") : String(staff);
+    if (!id) return null;
+    return {
+      key: `staff:${id}`,
+      name: typeof staff === "object" && staff.name ? staff.name : "Staff",
+      role: typeof staff === "object" && staff.role ? staff.role : "Staff",
+    };
+  }
   const user = row.user;
   if (!user) return null;
   const id = typeof user === "object" ? String(user._id || "") : String(user);
@@ -502,6 +528,178 @@ export function attendancePersonFromRow(row: ShmpAttendanceRow) {
     name: typeof user === "object" && user.name ? user.name : "Supervisor",
     role: typeof user === "object" && user.role ? user.role : "Supervisor",
   };
+}
+
+type AttendanceRosterEmployee = {
+  _id?: string;
+  name?: string;
+  designation?: string;
+  isActive?: boolean;
+  hrStaffId?: string | null;
+};
+
+type AttendanceRosterStaff = {
+  id: string;
+  kind?: string | null;
+  name?: string;
+  role?: string;
+  linkedUserId?: string | null;
+  exit?: { reason?: string } | null;
+  hrProfile?: {
+    visaName?: string;
+    productionWorker?: boolean;
+    productionEmployeeId?: unknown;
+  };
+};
+
+type AttendanceRosterPortal = {
+  _id?: string;
+  name?: string;
+  email?: string;
+  role?: string;
+};
+
+/** Same people the SHMP attendance board lists: leftover workers, supervisors, then HR staff. */
+export function attendanceReportPeople(input: {
+  employees: AttendanceRosterEmployee[];
+  staff: AttendanceRosterStaff[];
+  portal: AttendanceRosterPortal[];
+}): ReportPerson[] {
+  const workers = input.employees.filter(
+    (employee) => employee._id && employee.isActive !== false,
+  );
+  const staff = addedHrStaffOnly(input.staff)
+    .filter((row) => row.id && !row.exit?.reason)
+    .map((row) => ({
+      id: row.id,
+      name: row.hrProfile?.visaName || row.name || "Staff",
+      role: row.role && row.role !== "Staff" ? row.role : "Staff",
+      linkedUserId: row.linkedUserId || "",
+      productionWorker: row.hrProfile?.productionWorker === true,
+      productionEmployeeId: row.hrProfile?.productionEmployeeId
+        ? String(row.hrProfile.productionEmployeeId)
+        : "",
+    }));
+  const shadows = new Set(
+    productionShadowEmployees(
+      workers.map((employee) => ({
+        _id: String(employee._id),
+        name: employee.name,
+        hrStaffId: employee.hrStaffId,
+      })),
+      staff,
+    ).map((employee) => employee._id),
+  );
+  const visibleWorkers = workers.filter((employee) => !shadows.has(String(employee._id)));
+  const portal = input.portal.filter((row) => row._id);
+  const listedStaff = hrPeopleMissingFromAttendance(staff, [
+    ...visibleWorkers.map((employee) => ({
+      id: String(employee._id),
+      name: employee.name,
+    })),
+    ...portal.map((row) => ({ id: String(row._id), name: row.name })),
+  ]);
+  return [
+    ...visibleWorkers.map((employee) => ({
+      key: `worker:${employee._id}`,
+      name: employee.name || "Worker",
+      role: employee.designation || "Worker",
+    })),
+    ...portal.map((row) => ({
+      key: `portal:${row._id}`,
+      name: row.name || row.email || "Supervisor",
+      role: row.role || "Supervisor",
+    })),
+    ...listedStaff.map((row) => ({
+      key: `staff:${row.id}`,
+      name: row.name || "Staff",
+      role: row.role || "Staff",
+    })),
+  ];
+}
+
+export function staffMarksToAttendanceRows(
+  marks: Array<{
+    staffId?: string;
+    date?: string;
+    status?: string;
+    leaveType?: string | null;
+    reason?: string;
+    checkInAt?: string | null;
+    checkOutAt?: string | null;
+  }>,
+  staff: AttendanceRosterStaff[],
+  portalIds: Iterable<string>,
+): ShmpAttendanceRow[] {
+  const portal = new Set([...portalIds].map(String).filter(Boolean));
+  const byId = new Map(staff.map((row) => [row.id, row]));
+  const rows: ShmpAttendanceRow[] = [];
+  for (const mark of marks) {
+    const staffId = String(mark.staffId || "");
+    if (!staffId || !mark.date) continue;
+    const person = byId.get(staffId);
+    const linked = person?.linkedUserId ? String(person.linkedUserId) : "";
+    const name = person?.hrProfile?.visaName || person?.name || "Staff";
+    const role = person?.role && person.role !== "Staff" ? person.role : "Staff";
+    if (linked && portal.has(linked)) {
+      rows.push({
+        status: mark.status,
+        date: mark.date,
+        checkInAt: mark.checkInAt || null,
+        checkOutAt: mark.checkOutAt || null,
+        leaveType: mark.leaveType || undefined,
+        source: "staff",
+        remarks: mark.reason || "",
+        user: { _id: linked, name, role },
+      });
+      continue;
+    }
+    rows.push({
+      status: mark.status,
+      date: mark.date,
+      checkInAt: mark.checkInAt || null,
+      checkOutAt: mark.checkOutAt || null,
+      leaveType: mark.leaveType || undefined,
+      source: "staff",
+      remarks: mark.reason || "",
+      staff: { _id: staffId, name, role },
+    });
+  }
+  return rows;
+}
+
+export function overridesToAttendanceRows(
+  overrides: Array<{
+    sales?: { _id?: string; name?: string } | string;
+    date?: string;
+    status?: string;
+  }>,
+  portal: AttendanceRosterPortal[],
+): ShmpAttendanceRow[] {
+  const byId = new Map(
+    portal.filter((row) => row._id).map((row) => [String(row._id), row]),
+  );
+  const rows: ShmpAttendanceRow[] = [];
+  for (const override of overrides) {
+    const sales = override.sales;
+    const id =
+      typeof sales === "object" && sales
+        ? String(sales._id || "")
+        : String(sales || "");
+    const person = byId.get(id);
+    if (!person || !override.date || !override.status) continue;
+    rows.push({
+      status: override.status,
+      date: override.date,
+      source: "override",
+      user: {
+        _id: id,
+        name: person.name || (typeof sales === "object" ? sales?.name : "") || "Supervisor",
+        role: person.role || "Supervisor",
+      },
+    });
+  }
+  return rows;
 }
 
 function shiftName(row: ShmpAttendanceRow) {

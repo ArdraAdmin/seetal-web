@@ -5,6 +5,7 @@ import {
   formatRmDateTime,
   formatRmQty,
   packagingSummary,
+  approvalProductLabel,
   usageLogMatches,
   usageLogOrder,
   usageOrderLabel,
@@ -54,6 +55,11 @@ describe("inventory usage log", () => {
     assert.equal(usageProductLabel({ itemName: "Rose water", itemRef: "RW-1" }), "Rose water");
     assert.equal(usageProductLabel({ itemRef: "RW-1" }), "RW-1");
     assert.equal(usageProductLabel(null), "Inventory");
+    assert.equal(
+      approvalProductLabel({ itemName: "Rose water", itemRef: "RW-1" }),
+      "Rose water",
+    );
+    assert.equal(approvalProductLabel(null), "Product no longer in catalogue");
     assert.equal(usageOrderLabel({ tempOrderInvoiceNo: "SH-104" }), "SH-104");
     assert.equal(usageOrderLabel(null), "");
   });

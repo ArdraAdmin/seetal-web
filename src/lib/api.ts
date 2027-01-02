@@ -2,6 +2,7 @@ import { describeApiError } from "./api-error-message";
 import { getStoredAuth } from "./auth";
 import { noteRejectedSession } from "./session";
 import { readCustomAccess } from "./custom-users";
+import { invalidateDashboardCache } from "./dashboard-cache";
 import { warehouseListFlagsFromRecord } from "./warehouse-list-access";
 import {
   mulkyaAlertDaysForSide,
@@ -661,22 +662,31 @@ function vehicleFormData(input: VehicleWriteInput, vehicleId?: string) {
   return body;
 }
 
-export const createVehicle = (input: VehicleWriteInput) =>
-  request<{ id: string }>("/admin/vehicle/add", {
+export const createVehicle = async (input: VehicleWriteInput) => {
+  const created = await request<{ id: string }>("/admin/vehicle/add", {
     method: "POST",
     body: vehicleFormData(input),
   });
+  invalidateDashboardCache();
+  return created;
+};
 
-export const editVehicle = (vehicleId: string, input: VehicleWriteInput) =>
-  request<string>("/admin/vehicle/edit", {
+export const editVehicle = async (vehicleId: string, input: VehicleWriteInput) => {
+  const saved = await request<string>("/admin/vehicle/edit", {
     method: "POST",
     body: vehicleFormData(input, vehicleId),
   });
-export const deleteVehicle = (vehicleId: string, scope: FleetScope = "stl") =>
-  request<string>("/admin/vehicle/delete", {
+  invalidateDashboardCache();
+  return saved;
+};
+export const deleteVehicle = async (vehicleId: string, scope: FleetScope = "stl") => {
+  const deleted = await request<string>("/admin/vehicle/delete", {
     method: "POST",
     body: JSON.stringify({ vehicleId, scope }),
   });
+  invalidateDashboardCache();
+  return deleted;
+};
 export const getVehicleDetails = (
   vehicleId: string,
   scope: FleetScope = "stl",
@@ -1587,14 +1597,22 @@ export async function transferProductsToCompany(
 }
 
 // —— Products / Inventory ——
-export const getProducts = (page = 1) =>
-  request<Product[]>(`/admin/product?page=${page}`);
+function productListQuery(page: number, companyIds?: string[]) {
+  const params = new URLSearchParams({ page: String(page) });
+  const ids = (companyIds || []).map((id) => id.trim()).filter(Boolean);
+  if (ids.length > 0) params.set("companyIds", ids.join(","));
+  return params.toString();
+}
+
+export const getProducts = (page = 1, companyIds?: string[]) =>
+  request<Product[]>(`/admin/product?${productListQuery(page, companyIds)}`);
 
 const API_PRODUCT_PAGE_SIZE = 50;
 
 export async function getProductsPaged(
   page = 1,
   pageSize = API_PRODUCT_PAGE_SIZE,
+  companyIds?: string[],
 ): Promise<Product[]> {
   const size = Math.max(1, pageSize);
   const start = (page - 1) * size;
@@ -1603,7 +1621,7 @@ export async function getProductsPaged(
   const collected: Product[] = [];
 
   for (let apiPage = firstApiPage; apiPage <= lastApiPage; apiPage++) {
-    const data = await getProducts(apiPage);
+    const data = await getProducts(apiPage, companyIds);
     const list = Array.isArray(data) ? data : [];
     collected.push(...list);
     if (list.length < API_PRODUCT_PAGE_SIZE) break;
@@ -1624,12 +1642,43 @@ export async function getProduct(id: string): Promise<Product> {
   }
   throw new ApiError("Product not found", 404);
 }
-export async function searchProducts(tag: string, page = 1) {
+export async function searchProducts(
+  tag: string,
+  page = 1,
+  companyIds?: string[],
+) {
+  const ids = (companyIds || []).map((id) => id.trim()).filter(Boolean);
   const data = await request<unknown>("/admin/product/search", {
     method: "POST",
-    body: JSON.stringify({ tag, page }),
+    body: JSON.stringify({
+      tag,
+      page,
+      ...(ids.length > 0 ? { companyIds: ids } : {}),
+    }),
   });
   return asProductList(data);
+}
+
+export async function searchProductsPaged(
+  tag: string,
+  page = 1,
+  pageSize = API_PRODUCT_PAGE_SIZE,
+  companyIds?: string[],
+): Promise<Product[]> {
+  const size = Math.max(1, pageSize);
+  const start = (page - 1) * size;
+  const firstApiPage = Math.floor(start / API_PRODUCT_PAGE_SIZE) + 1;
+  const lastApiPage = Math.floor((start + size - 1) / API_PRODUCT_PAGE_SIZE) + 1;
+  const collected: Product[] = [];
+
+  for (let apiPage = firstApiPage; apiPage <= lastApiPage; apiPage++) {
+    const data = await searchProducts(tag, apiPage, companyIds);
+    collected.push(...data);
+    if (data.length < API_PRODUCT_PAGE_SIZE) break;
+  }
+
+  const offset = start - (firstApiPage - 1) * API_PRODUCT_PAGE_SIZE;
+  return collected.slice(offset, offset + size);
 }
 export const deleteProduct = (id: string) =>
   request<unknown>(`/admin/product/deleteProduct/${id}`, {
@@ -2840,12 +2889,23 @@ export async function deleteWarehouseOrders(
   return { total, deleted, failed };
 }
 
-export const exportInventory = (userId: string, companyId?: string) =>
+export const exportInventory = (
+  userId: string,
+  companyId?: string,
+  companyIds?: string[],
+) =>
   request<unknown>("/admin/export/products", {
     method: "POST",
     body: JSON.stringify({
       userId,
       ...(companyId?.trim() ? { companyId: companyId.trim() } : {}),
+      ...(!companyId?.trim() && companyIds && companyIds.length > 0
+        ? {
+            companyIds: companyIds
+              .map((id) => id.trim())
+              .filter(Boolean),
+          }
+        : {}),
     }),
   });
 

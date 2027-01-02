@@ -159,7 +159,13 @@ export default function ShmpDashboardPage() {
   useEffect(() => {
     if (!user?.id || !cacheKey) return;
     const record = readDashboardCache<ShmpDashSnapshot>(cacheKey);
-    if (epoch === 0 && dashboardCacheIsFresh(record)) return;
+    if (
+      epoch === 0 &&
+      dashboardCacheIsFresh(record) &&
+      Array.isArray(record?.data?.sharjahVehicleAlerts)
+    ) {
+      return;
+    }
 
     const userIdForLoad = user.id;
     const controller = new AbortController();

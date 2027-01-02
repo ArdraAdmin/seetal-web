@@ -47,7 +47,13 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     if (!user?.id || !cacheKey) return;
     const record = readDashboardCache<StlDashboardSnapshot>(cacheKey);
-    if (kpiEpoch === 0 && dashboardCacheIsFresh(record)) return;
+    if (
+      kpiEpoch === 0 &&
+      dashboardCacheIsFresh(record) &&
+      Array.isArray(record?.data?.sharjahVehicleAlerts)
+    ) {
+      return;
+    }
 
     const userIdForLoad = user.id;
     let cancelled = false;

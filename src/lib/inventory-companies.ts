@@ -28,6 +28,27 @@ export function parseInventoryCompanyKey(
     : null;
 }
 
+/** Company ids for the combined Seetal inventory list. */
+export function combinedInventoryCompanyIds(
+  allowed: readonly InventoryCompanyKey[],
+  companies: { _id: string; name?: string; prefix?: string }[],
+  resolve: (
+    key: InventoryCompanyKey,
+    companies: { _id: string; name?: string; prefix?: string }[],
+  ) => { id: string } | null,
+) {
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const key of allowed) {
+    const resolved = resolve(key, companies);
+    const id = String(resolved?.id || "").trim();
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    ids.push(id);
+  }
+  return ids;
+}
+
 /** Keep the requested company when it is allowed. Otherwise open STL. */
 export function activeInventoryCompany(
   requested: string | null | undefined,

@@ -3,6 +3,7 @@ import { beforeEach, describe, it } from "node:test";
 import {
   dashboardCacheIsFresh,
   dashboardCacheKey,
+  invalidateDashboardCache,
   readDashboardCache,
   resetDashboardCache,
   writeDashboardCache,
@@ -11,6 +12,10 @@ import {
 function memoryStorage() {
   const bag = new Map<string, string>();
   return {
+    get length() {
+      return bag.size;
+    },
+    key: (index: number) => [...bag.keys()][index] ?? null,
     getItem: (key: string) => bag.get(key) ?? null,
     setItem: (key: string, value: string) => {
       bag.set(key, value);
@@ -48,6 +53,16 @@ describe("dashboard cache", () => {
     const storage = memoryStorage();
     storage.setItem(dashboardCacheKey("stl", "admin-1"), "{");
     assert.equal(readDashboardCache(dashboardCacheKey("stl", "admin-1"), storage), null);
+  });
+
+  it("clears saved snapshots so vehicle expiry counts reload", () => {
+    const storage = memoryStorage();
+    const key = dashboardCacheKey("shmp", "admin-1");
+    writeDashboardCache(key, { sharjahVehicleAlerts: [] }, storage, Date.UTC(2026, 11, 4, 8));
+    storage.setItem("unrelated", "keep");
+    invalidateDashboardCache(storage);
+    assert.equal(readDashboardCache(key, storage), null);
+    assert.equal(storage.getItem("unrelated"), "keep");
   });
 
   it("keeps the memory copy when the browser refuses to store it", () => {

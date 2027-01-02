@@ -8,13 +8,14 @@ import {
   getCompanies,
   getCompanyProducts,
   getProductsPaged,
-  searchProducts,
+  searchProductsPaged,
 } from "@/lib/api";
 import type { Product } from "@/lib/types";
 import { salesMoney } from "@/lib/sales";
 import { companyKeysWithModule, portalFieldVisible } from "@/lib/custom-users";
 import {
   INVENTORY_COMPANY_KEYS,
+  combinedInventoryCompanyIds,
   inventoryCompanyLabel,
   type InventoryCompanyKey,
 } from "@/lib/inventory-companies";
@@ -79,7 +80,10 @@ export function InventoryView({
     const enabled = new Set(companyKeysWithModule(user.customAccess, "inventory"));
     return INVENTORY_COMPANY_KEYS.filter((key) => enabled.has(key));
   }, [user?.customAccess]);
-  const denied = Boolean(companyKey && user?.customAccess && !allowed.includes(companyKey));
+  const denied = Boolean(
+    (companyKey && user?.customAccess && !allowed.includes(companyKey)) ||
+      (!companyKey && user?.customAccess && allowed.length === 0),
+  );
   const requestId = useRef(0);
   const [products, setProducts] = useState<Product[]>([]);
   const [total, setTotal] = useState<number | null>(null);
@@ -99,15 +103,23 @@ export function InventoryView({
       setError(null);
       try {
         if (!companyKey) {
+          const companies = await getCompanies();
+          const companyIds = combinedInventoryCompanyIds(
+            allowed,
+            companies,
+            resolveSalesCompanyByKey,
+          );
+          if (companyIds.length === 0) {
+            throw new Error("No Seetal inventory companies were found");
+          }
           if (search) {
-            const hits = await searchProducts(search);
+            const hits = await searchProductsPaged(search, p, size, companyIds);
             if (id !== requestId.current) return;
-            const start = (p - 1) * size;
-            setProducts(hits.slice(start, start + size));
-            setTotal(hits.length);
-            setHasMore(start + size < hits.length);
+            setProducts(hits);
+            setTotal(null);
+            setHasMore(hits.length === size);
           } else {
-            const data = await getProductsPaged(p, size);
+            const data = await getProductsPaged(p, size, companyIds);
             if (id !== requestId.current) return;
             setProducts(data);
             setTotal(null);
@@ -137,7 +149,7 @@ export function InventoryView({
         if (id === requestId.current) setLoading(false);
       }
     },
-    [companyKey],
+    [allowed, companyKey],
   );
 
   useEffect(() => {
@@ -185,15 +197,25 @@ export function InventoryView({
     setExporting(true);
     try {
       let companyId: string | undefined;
+      let companyIds: string[] | undefined;
+      const companies = await getCompanies();
       if (companyKey) {
-        const companies = await getCompanies();
         const resolved = resolveSalesCompanyByKey(companyKey, companies);
         if (!resolved) {
           throw new Error(`${inventoryCompanyLabel(companyKey)} company was not found`);
         }
         companyId = resolved.id;
+      } else {
+        companyIds = combinedInventoryCompanyIds(
+          allowed,
+          companies,
+          resolveSalesCompanyByKey,
+        );
+        if (companyIds.length === 0) {
+          throw new Error("No Seetal inventory companies were found");
+        }
       }
-      await exportInventory(user.id, companyId);
+      await exportInventory(user.id, companyId, companyIds);
       toast("An email will be sent shortly", "success");
     } catch (err) {
       toast(err instanceof Error ? err.message : "Export failed", "error");

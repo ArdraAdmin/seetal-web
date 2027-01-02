@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   activeInventoryCompany,
+  combinedInventoryCompanyIds,
   inventoryCompanyHref,
   inventoryCompanyLabel,
   inventoryFieldsFromRecord,
@@ -36,6 +37,32 @@ describe("inventory company tabs", () => {
     assert.equal(activeInventoryCompany("sarvah", ["stl", "shlaxmi"]), "stl");
     assert.equal(activeInventoryCompany("stl", ["sarvah"]), "sarvah");
     assert.equal(activeInventoryCompany("stl", []), null);
+  });
+
+  it("collects STL, SH Lakshmi, and Sarvah ids for the combined list", () => {
+    const companies = [
+      { _id: "stl-1", name: "STL" },
+      { _id: "lakshmi-1", name: "SH Lakshmi" },
+      { _id: "sarvah-1", name: "Sarvah" },
+      { _id: "shmp-1", name: "SHMP" },
+    ];
+    const resolve = (key: "stl" | "shlaxmi" | "sarvah") => {
+      const match = companies.find((company) => {
+        if (key === "stl") return company.name === "STL";
+        if (key === "shlaxmi") return company.name === "SH Lakshmi";
+        return company.name === "Sarvah";
+      });
+      return match ? { id: match._id } : null;
+    };
+    assert.deepEqual(
+      combinedInventoryCompanyIds(["stl", "shlaxmi", "sarvah"], companies, resolve),
+      ["stl-1", "lakshmi-1", "sarvah-1"],
+    );
+    assert.deepEqual(
+      combinedInventoryCompanyIds(["sarvah"], companies, resolve),
+      ["sarvah-1"],
+    );
+    assert.deepEqual(combinedInventoryCompanyIds([], companies, resolve), []);
   });
 });
 

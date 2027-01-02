@@ -52,11 +52,32 @@ describe("orders board cache", () => {
     assert.equal(saved[0]?.store && saved[0].store.storeName, "Al Ain Market");
     assert.equal(saved[0]?.dispatch?.section, "ready");
     assert.equal("productDetails" in saved[0]!, false);
-    assert.deepEqual(peekOrdersBoardMemory(), saved);
+    assert.deepEqual(saved[0]?.cardProducts, []);
+
+    const withProducts = saveOrdersBoard(
+      [
+        {
+          ...order,
+          cardProducts: [
+            {
+              itemRef: "SH-ATC-3",
+              cartonRatioKind: "Pcs/Ctn",
+              cartonRatioValue: 24,
+              notes: "Keep dry",
+            },
+          ],
+        },
+      ],
+      storage,
+    );
+    assert.equal(withProducts[0]?.cardProducts?.[0]?.itemRef, "SH-ATC-3");
+    assert.equal(withProducts[0]?.cardProducts?.[0]?.notes, "Keep dry");
+    assert.equal("productDetails" in withProducts[0]!, false);
+    assert.deepEqual(peekOrdersBoardMemory(), withProducts);
 
     resetOrdersBoardCache();
     assert.equal(peekOrdersBoardMemory(), null);
-    assert.deepEqual(readOrdersBoardSession(storage), saved);
+    assert.deepEqual(readOrdersBoardSession(storage), withProducts);
   });
 
   it("remembers an empty board so the next open is not a cold load", () => {
@@ -67,7 +88,7 @@ describe("orders board cache", () => {
   });
 
   it("ignores a corrupt session snapshot", () => {
-    storage.setItem("shmp.orders.board.v1", "{");
+    storage.setItem("shmp.orders.board.v2", "{");
     assert.equal(readOrdersBoardSession(storage), null);
   });
 });

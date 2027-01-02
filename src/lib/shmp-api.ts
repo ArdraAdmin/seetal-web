@@ -193,6 +193,7 @@ export type ShmpAttendanceRow = {
   shift?: { _id?: string; name?: string } | string | null;
   employee?: { _id?: string; name?: string; designation?: string } | string;
   user?: { _id?: string; name?: string; role?: string } | string;
+  staff?: { _id?: string; name?: string; role?: string } | string;
 };
 
 export const shmpAttendance = (params?: Record<string, string>) => {
@@ -745,6 +746,48 @@ export async function downloadShmpOrderInvoice(orderId: string, fileName: string
   const name = fileName.trim() || "invoice.xlsx";
   anchor.href = url;
   anchor.download = name.toLowerCase().endsWith(".xlsx") ? name : `${name}.xlsx`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function downloadShmpOrderBarcodes(
+  orderId: string,
+  fileName: string,
+  productId?: string,
+) {
+  const user = getStoredAuth();
+  const sentToken = Boolean(user?.token);
+  const headers: Record<string, string> = {};
+  if (user?.token) {
+    headers.Authorization = user.token;
+    headers["auth-token"] = user.token;
+  }
+  const query = productId
+    ? `?productId=${encodeURIComponent(productId)}`
+    : "";
+  const res = await fetch(
+    `${API_BASE}/shmp/orders/${encodeURIComponent(orderId)}/barcodes${query}`,
+    { cache: "no-store", headers },
+  );
+  if (!res.ok) {
+    const text = await res.text();
+    let body: unknown = text;
+    try {
+      body = text ? JSON.parse(text) : null;
+    } catch {
+      body = text;
+    }
+    if (sentToken) noteRejectedSession(res.status);
+    throw new Error(describeApiError(body, `Request failed (${res.status})`));
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  const name = fileName.trim() || "barcodes.pdf";
+  anchor.href = url;
+  anchor.download = name.toLowerCase().endsWith(".pdf") ? name : `${name}.pdf`;
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

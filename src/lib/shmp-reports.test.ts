@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ShmpProductionLog } from "./shmp-production.ts";
 import {
+  attendanceReportPeople,
+  attendanceReportRange,
   buildAttendanceReport,
   buildProductionReport,
   dubaiRangeInstants,
@@ -11,6 +13,7 @@ import {
   monthBoundsIso,
   renderAttendanceReport,
   renderProductionReport,
+  staffMarksToAttendanceRows,
 } from "./shmp-reports.ts";
 
 function pdfText(bytes: Uint8Array) {
@@ -223,7 +226,7 @@ describe("attendance report", () => {
     assert.equal(ahmed?.role, "Operator");
     const ahmedDay = report.days.find((day) => day.name === "Ahmed");
     assert.equal(ahmedDay?.status, "Present");
-    assert.equal(ahmedDay?.checkIn, "02 Nov 08:00");
+    assert.equal(ahmedDay?.checkIn, "02-11-2026 · 08:00");
     assert.equal(ahmedDay?.role, "Operator, Morning");
     assert.equal(ahmedDay?.source, "Fingerprint");
     const sara = report.days.find((day) => day.name === "Sara");
@@ -272,6 +275,57 @@ describe("attendance report", () => {
     );
   });
 
+  it("counts a present HR staff mark instead of marking that person absent", () => {
+    const staff = [
+      {
+        id: "s-ahmed",
+        kind: "staff",
+        name: "Ahmed",
+        role: "Staff",
+        hrProfile: { visaName: "Ahmed", productionWorker: true },
+      },
+    ];
+    const people = attendanceReportPeople({
+      employees: [
+        {
+          _id: "w1",
+          name: "Ahmed",
+          designation: "Operator",
+          hrStaffId: "s-ahmed",
+        },
+      ],
+      staff,
+      portal: [],
+    });
+    assert.deepEqual(people, [{ key: "staff:s-ahmed", name: "Ahmed", role: "Staff" }]);
+    const report = buildAttendanceReport({
+      title: "Daily attendance report",
+      periodLabel: "01-01-2027",
+      generatedLabel: "now",
+      from: "2027-01-01",
+      to: "2027-01-01",
+      people,
+      rows: staffMarksToAttendanceRows(
+        [
+          {
+            staffId: "s-ahmed",
+            date: "2027-01-01",
+            status: "present",
+            checkInAt: "2027-01-01T04:15:00.000Z",
+            checkOutAt: "2027-01-01T13:00:00.000Z",
+          },
+        ],
+        staff,
+        [],
+      ),
+    });
+    assert.equal(report.staff, 1);
+    assert.equal(report.presentDays, 1);
+    assert.equal(report.absentDays, 0);
+    assert.equal(report.days[0].status, "Present");
+    assert.equal(report.days[0].checkIn, "01-01-2027 · 08:15");
+  });
+
   it("keeps a person who is no longer on the roster", () => {
     const report = buildAttendanceReport({
       title: "Daily attendance report",
@@ -308,6 +362,16 @@ describe("report periods", () => {
       from: "2026-11-01",
       to: "2026-11-30",
     });
+    assert.deepEqual(attendanceReportRange("monthly", "", "2027-01", "2027-01-01"), {
+      from: "2027-01-01",
+      to: "2027-01-01",
+    });
+    assert.deepEqual(attendanceReportRange("monthly", "", "2026-12", "2027-01-01"), {
+      from: "2026-12-01",
+      to: "2026-12-31",
+    });
+    assert.equal(attendanceReportRange("daily", "2027-01-02", "", "2027-01-01"), null);
+    assert.equal(attendanceReportRange("monthly", "", "2027-02", "2027-01-01"), null);
     assert.equal(monthBoundsIso("2026-13"), null);
     assert.deepEqual(dubaiRangeInstants("2026-11-02", "2026-11-02"), {
       from: "2026-11-01T20:00:00.000Z",
@@ -316,7 +380,7 @@ describe("report periods", () => {
   });
 
   it("formats check-in time in Dubai", () => {
-    assert.equal(formatDubaiDateTime("2026-11-02T06:05:00.000Z"), "02 Nov 10:05");
+    assert.equal(formatDubaiDateTime("2026-11-02T06:05:00.000Z"), "02-11-2026 · 10:05");
     assert.equal(formatDubaiDateTime(""), "-");
   });
 

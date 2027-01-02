@@ -21,6 +21,7 @@ import {
 } from "@/lib/shmp-order-deliveries";
 import {
   cachedShmpOrderDetail,
+  downloadShmpOrderBarcodes,
   downloadShmpOrderInvoice,
   shmpCancelOrder,
   shmpDeliveries,
@@ -64,6 +65,7 @@ export default function ShmpOrderDetailPage() {
   const [deliverOpen, setDeliverOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [downloadingInvoice, setDownloadingInvoice] = useState(false);
+  const [downloadingBarcodes, setDownloadingBarcodes] = useState(false);
 
   async function loadDetail() {
     if (!orderId) return;
@@ -136,6 +138,20 @@ export default function ShmpOrderDetailPage() {
     }
   }
 
+  async function downloadBarcodes() {
+    if (!orderId || downloadingBarcodes) return;
+    setDownloadingBarcodes(true);
+    setError(null);
+    try {
+      const name = String(invoice).replace(/[\\/:*?"<>|]+/g, "-");
+      await downloadShmpOrderBarcodes(orderId, `${name}-barcodes.pdf`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not download barcodes");
+    } finally {
+      setDownloadingBarcodes(false);
+    }
+  }
+
   async function cancelOrder() {
     if (!orderId || cancelling) return;
     const confirmed = window.confirm(
@@ -194,14 +210,24 @@ export default function ShmpOrderDetailPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {canDownloadInvoice ? (
-            <button
-              type="button"
-              disabled={downloadingInvoice}
-              onClick={() => void downloadInvoice()}
-              className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium disabled:opacity-60"
-            >
-              {downloadingInvoice ? "Downloading…" : "Invoice"}
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={downloadingInvoice}
+                onClick={() => void downloadInvoice()}
+                className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium disabled:opacity-60"
+              >
+                {downloadingInvoice ? "Downloading…" : "Invoice"}
+              </button>
+              <button
+                type="button"
+                disabled={downloadingBarcodes}
+                onClick={() => void downloadBarcodes()}
+                className="rounded-xl border border-line bg-white px-4 py-2 text-sm font-medium disabled:opacity-60"
+              >
+                {downloadingBarcodes ? "Downloading…" : "Download barcode"}
+              </button>
+            </>
           ) : null}
           {canEdit && !cancelled && dispatch.section !== "delivered" ? (
             <Link
@@ -265,6 +291,10 @@ export default function ShmpOrderDetailPage() {
               <ShmpOrderItemsList
                 lines={detail?.lines}
                 productDetails={detail?.order?.productDetails}
+                orderId={orderId}
+                invoiceNo={String(invoice)}
+                canDownloadBarcode={canDownloadInvoice}
+                onError={setError}
               />
             </div>
           </div>

@@ -71,6 +71,12 @@ export function usageProductLabel(product: NamedProduct) {
   return product.itemName || product.itemRef || "Inventory";
 }
 
+export function approvalProductLabel(product: NamedProduct) {
+  if (!product) return "Product no longer in catalogue";
+  if (typeof product === "string") return "Item";
+  return product.itemName || product.itemRef || "Item";
+}
+
 export function usageOrderLabel(order: NamedOrder) {
   if (!order || typeof order === "string") return "";
   return order.tempOrderInvoiceNo || "";

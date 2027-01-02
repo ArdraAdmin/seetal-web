@@ -7,7 +7,6 @@ import {
   Car,
   FileText,
   IdCard,
-  Landmark,
   Package,
   PackageX,
   RefreshCw,
@@ -147,7 +146,6 @@ export function KpiDashboard({
     );
   const [openAlert, setOpenAlert] = useState<
     | "mulkya"
-    | "vehicle-sharjah"
     | "visa"
     | "passport"
     | "eid"
@@ -169,10 +167,6 @@ export function KpiDashboard({
   );
   const insuranceAlerts = useMemo(
     () => documentAlertsFromDashboard(kpi?.insuranceExpiry, { days: INSURANCE_ALERT_DAYS }),
-    [kpi],
-  );
-  const sharjahAlerts = useMemo(
-    () => documentAlertsFromDashboard(kpi?.sharjahPermitExpiry, { days: SHARJAH_ALERT_DAYS }),
     [kpi],
   );
   const month = kpi?.monthlySales;
@@ -230,12 +224,12 @@ export function KpiDashboard({
   const showAttention =
     cards.attention &&
     (show("mulkiya") ||
-      show("vehicle-sharjah") ||
       show("visa") ||
       show("passport") ||
       show("eid") ||
       show("insurance") ||
       show("sharjah") ||
+      show("vehicle-sharjah") ||
       show("trade-license") ||
       show("pending-approvals"));
   const kpiMissing = Boolean(kpiError && !kpi);
@@ -389,12 +383,12 @@ export function KpiDashboard({
             onOpen={() => setOpenAlert("mulkya")}
           />
           ) : null}
-          {show("vehicle-sharjah") ? (
+          {show("sharjah") || show("vehicle-sharjah") ? (
           <AttentionCard
-            label="Vehicle Sharjah permit expiring"
+            label="Sharjah permit expiring"
             icon={Car}
             value={sharjahVehicleLoading ? undefined : sharjahVehicleAlerts.length}
-            onOpen={() => setOpenAlert("vehicle-sharjah")}
+            onOpen={() => setOpenAlert("sharjah")}
           />
           ) : null}
           {show("visa") ? (
@@ -429,14 +423,6 @@ export function KpiDashboard({
             onOpen={() => setOpenAlert("insurance")}
           />
           ) : null}
-          {show("sharjah") ? (
-          <AttentionCard
-            label="Sharjah permit expiring"
-            icon={Landmark}
-            value={kpi ? sharjahAlerts.length : undefined}
-            onOpen={() => setOpenAlert("sharjah")}
-          />
-          ) : null}
           {show("trade-license") ? (
           <AttentionCard
             label="Trade license expiring"
@@ -464,14 +450,6 @@ export function KpiDashboard({
         subtitle={`Vehicles with mulkiya expiry in ${mulkyaAlertDays} days or less, including already expired.`}
         empty={`No vehicles have mulkiya expiring in the next ${mulkyaAlertDays} days.`}
         rows={mulkyaAlerts}
-      />
-      <ExpiryAlertDialog
-        open={openAlert === "vehicle-sharjah"}
-        onClose={() => setOpenAlert(null)}
-        title="Vehicle Sharjah permit expiring"
-        subtitle={`Vehicles with Sharjah permit expiry in ${SHARJAH_ALERT_DAYS} days or less, including already expired.`}
-        empty={`No vehicles have a Sharjah permit expiring in the next ${SHARJAH_ALERT_DAYS} days.`}
-        rows={sharjahVehicleAlerts}
       />
       <ExpiryAlertDialog
         open={openAlert === "visa"}
@@ -509,9 +487,9 @@ export function KpiDashboard({
         open={openAlert === "sharjah"}
         onClose={() => setOpenAlert(null)}
         title="Sharjah permit expiring"
-        subtitle={`Permits with an expiry date in ${SHARJAH_ALERT_DAYS} days or less, including already expired.`}
-        empty={`No Sharjah permits are expiring in the next ${SHARJAH_ALERT_DAYS} days.`}
-        rows={sharjahAlerts}
+        subtitle={`Vehicles with Sharjah permit expiry in ${SHARJAH_ALERT_DAYS} days or less, including already expired.`}
+        empty={`No vehicles have a Sharjah permit expiring in the next ${SHARJAH_ALERT_DAYS} days.`}
+        rows={sharjahVehicleAlerts}
       />
 
       {statsError ? (

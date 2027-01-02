@@ -153,6 +153,16 @@ describe("expiry window", () => {
     assert.equal(rows[1].href, "/shmp/vehicles/soon");
     assert.equal(rows[1].title, "Vehicle #37288");
     assert.equal(rows[2].daysRemaining, 15);
+    const dubaiNewYear = Date.parse("2027-01-01T08:00:00Z");
+    const january = sharjahPermitAlertsFromVehicles(
+      [{ _id: "99071", value: 99071, sharjahExpiry: "2027-01-05" }],
+      dubaiNewYear,
+      "/shmp/vehicles",
+    );
+    assert.equal(january.length, 1);
+    assert.equal(january[0].title, "Vehicle #99071");
+    assert.equal(january[0].daysRemaining, 4);
+    assert.equal(january[0].expiryDate, "2027-01-05");
   });
 
   it("builds visa alerts from dashboard employees and users", () => {

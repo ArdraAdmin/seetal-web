@@ -9,6 +9,11 @@ import { getCompanies } from "@/lib/api";
 import { isShmpAttendancePortalRole } from "@/lib/hr-scope";
 import { resolveSalesCompanyByKey } from "@/lib/sales-selected-company";
 import {
+  getAttendanceOverrides,
+  getHrStaff,
+  getHrStaffAttendance,
+} from "@/lib/stl-features-api";
+import {
   shmpAccessUsers,
   shmpAttendance,
   shmpEmployees,
@@ -16,21 +21,24 @@ import {
   shmpReportRecipients,
   shmpSaveRecipients,
   type ShmpAccessUser,
+  type ShmpAttendanceRow,
 } from "@/lib/shmp-api";
 import {
+  attendanceReportPeople,
+  attendanceReportRange,
   buildAttendanceReport,
   buildProductionReport,
   downloadPdf,
-  dubaiRangeInstants,
   dubaiToday,
   formatDubaiStamp,
   formatIsoDateLabel,
   formatMonthLabel,
   loadProductionLogs,
   monthBoundsIso,
+  overridesToAttendanceRows,
   renderAttendanceReport,
   renderProductionReport,
-  type ReportPerson,
+  staffMarksToAttendanceRows,
 } from "@/lib/shmp-reports";
 import { usersVisibleToSupervisor } from "../hr/shared";
 
@@ -53,6 +61,7 @@ type RosterEmployee = {
   name?: string;
   designation?: string;
   isActive?: boolean;
+  hrStaffId?: string | null;
 };
 
 const RECIPIENT_LABELS: Record<string, string> = {
@@ -139,43 +148,41 @@ export default function ShmpReportsPage() {
     setError(null);
     try {
       const period = kind === "daily" ? attendanceDay : attendanceMonth;
-      const range =
-        kind === "daily"
-          ? { from: attendanceDay, to: attendanceDay }
-          : monthBoundsIso(attendanceMonth);
+      const range = attendanceReportRange(kind, attendanceDay, attendanceMonth);
       if (!range?.from || !range.to) throw new Error("Choose a valid period");
-      const instants = dubaiRangeInstants(range.from, range.to);
-      if (!instants) throw new Error("Choose a valid period");
+      if (!user?.id) throw new Error("Sign in again to download attendance");
       const id = await ensureCompany();
-      const [employeeRows, accessUsers, attendanceRows] = await Promise.all([
-        shmpEmployees(id || undefined),
-        shmpAccessUsers().catch(() => [] as ShmpAccessUser[]),
-        shmpAttendance({
-          mine: "0",
-          from: instants.from,
-          to: instants.to,
-          ...(id ? { companyId: id } : {}),
-        }),
-      ]);
+      const [employeeRows, accessUsers, attendanceRows, hr, marks, overrideData] =
+        await Promise.all([
+          shmpEmployees(id || undefined, { for: "attendance" }),
+          shmpAccessUsers().catch(() => [] as ShmpAccessUser[]),
+          shmpAttendance({
+            mine: "0",
+            from: range.from,
+            to: range.to,
+            ...(id ? { companyId: id } : {}),
+          }),
+          getHrStaff(user.id, { scope: "shmp" }),
+          getHrStaffAttendance(user.id, "shmp", range.from, range.to),
+          getAttendanceOverrides(user.id, range.from, range.to).catch(() => ({
+            overrides: [],
+          })),
+        ]);
       const employees = (Array.isArray(employeeRows) ? employeeRows : []) as RosterEmployee[];
       const portal = (
         supervisor ? usersVisibleToSupervisor(accessUsers) : accessUsers
       ).filter((row) => isShmpAttendancePortalRole(row.role));
-      const people: ReportPerson[] = [
-        ...employees
-          .filter((employee) => employee._id && employee.isActive !== false)
-          .map((employee) => ({
-            key: `worker:${employee._id}`,
-            name: employee.name || "Worker",
-            role: employee.designation || "Worker",
-          })),
-        ...portal
-          .filter((row) => row._id)
-          .map((row) => ({
-            key: `portal:${row._id}`,
-            name: row.name || row.email || "Supervisor",
-            role: row.role || "Supervisor",
-          })),
+      const staff = Array.isArray(hr.staff) ? hr.staff : [];
+      const people = attendanceReportPeople({ employees, staff, portal });
+      const staffMarks = Array.isArray(marks.marks) ? marks.marks : [];
+      const rows: ShmpAttendanceRow[] = [
+        ...(Array.isArray(attendanceRows) ? attendanceRows : []),
+        ...staffMarksToAttendanceRows(
+          staffMarks,
+          staff,
+          portal.map((row) => String(row._id || "")),
+        ),
+        ...overridesToAttendanceRows(overrideData.overrides || [], portal),
       ];
       const report = buildAttendanceReport({
         title: kind === "daily" ? "Daily attendance report" : "Monthly attendance report",
@@ -185,7 +192,7 @@ export default function ShmpReportsPage() {
         from: range.from,
         to: range.to,
         people,
-        rows: Array.isArray(attendanceRows) ? attendanceRows : [],
+        rows,
       });
       downloadPdf(
         renderAttendanceReport(report),

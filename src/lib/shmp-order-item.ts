@@ -237,6 +237,12 @@ export type ShmpOrderDetailLine = {
     itemRef?: string;
     unit?: string;
     ratio?: number;
+    cartonRatioKind?: string;
+    cartonRatioValue?: number | null;
+    notes?: string;
+    barcode?: string;
+    barCode?: string;
+    imagePath?: string | string[];
   };
   ordered?: number;
   produced?: number;
@@ -261,10 +267,16 @@ export type ShmpOrderItemWorkerView = {
 
 export type ShmpOrderItemView = {
   key: string;
+  productId: string;
   name: string;
   ref: string;
   status: string;
   qtyLine: string;
+  cartonRatioKind: string;
+  cartonRatioValue: number | null;
+  ratio: number | null;
+  notes: string;
+  imagePath?: string | string[];
   workers: ShmpOrderItemWorkerView[];
 };
 
@@ -296,11 +308,27 @@ export function shmpOrderItemViews(
     const unit = resolveOrderLineUnit(line, unitByProduct);
     const unitLabel = orderLineUnitLabel(unit);
     const itemRef = String(line.product?.itemRef || "").trim();
+    const imagePath = line.product?.imagePath;
     return {
       key: pid || itemRef || `line-${index}`,
+      productId: pid,
       name: String(line.product?.itemName || "").trim() || "Item",
       ref: itemRef || pid,
       status: String(line.productionStatus || "").trim() || "Pending",
+      cartonRatioKind: String(line.product?.cartonRatioKind || "").trim(),
+      cartonRatioValue:
+        line.product?.cartonRatioValue == null
+          ? null
+          : Number(line.product.cartonRatioValue),
+      ratio:
+        Number(line.ratio || line.product?.ratio) > 0
+          ? Number(line.ratio || line.product?.ratio)
+          : null,
+      notes: String(line.product?.notes || "").trim(),
+      imagePath:
+        typeof imagePath === "string" || Array.isArray(imagePath)
+          ? imagePath
+          : undefined,
       qtyLine: formatOrderItemQtyLine({
         ordered: line.ordered,
         produced: line.produced,

@@ -233,7 +233,12 @@ describe("shmpOrderItemViews", () => {
     const views = shmpOrderItemViews(
       [
         {
-          product: { _id: "done", itemName: "Packed soap", itemRef: "SOAP-1" },
+          product: {
+            _id: "done",
+            itemName: "Packed soap",
+            itemRef: "SOAP-1",
+            imagePath: "https://cdn.example/soap-1.jpg",
+          },
           ordered: 10,
           produced: 10,
           ready: 10,
@@ -263,6 +268,8 @@ describe("shmpOrderItemViews", () => {
     );
     assert.deepEqual(views[0]?.workers, []);
     assert.equal(views[1]?.name, "Packed soap");
+    assert.equal(views[1]?.imagePath, "https://cdn.example/soap-1.jpg");
+    assert.equal(views[0]?.imagePath, undefined);
     assert.deepEqual(views[1]?.workers, [
       { name: "Asha", qtyLabel: "10 cartons" },
     ]);
@@ -275,6 +282,7 @@ describe("shmpOrderItemViews", () => {
     assert.equal(views[0]?.name, "Item");
     assert.equal(views[0]?.ref, "p9");
     assert.equal(views[0]?.status, "Pending");
+    assert.equal(views[0]?.imagePath, undefined);
     assert.equal(
       views[0]?.qtyLine,
       "2 cartons ordered · 0 cartons packed · 0 cartons ready · 0 cartons delivered",
@@ -284,5 +292,48 @@ describe("shmpOrderItemViews", () => {
   it("returns no rows when the order has no lines", () => {
     assert.deepEqual(shmpOrderItemViews(undefined), []);
     assert.deepEqual(shmpOrderItemViews([]), []);
+  });
+
+  it("keeps carton ratio fields and notes on the item view", () => {
+    const views = shmpOrderItemViews([
+      {
+        product: {
+          _id: "p5",
+          itemName: "Glass bowl",
+          itemRef: "SH-GB-46525",
+          cartonRatioKind: "Pcs/Ctn",
+          cartonRatioValue: 20,
+          ratio: 20,
+          notes: "  Keep dry  ",
+        },
+        ordered: 4,
+        ratio: 20,
+      },
+    ]);
+    assert.equal(views[0]?.productId, "p5");
+    assert.equal(views[0]?.cartonRatioKind, "Pcs/Ctn");
+    assert.equal(views[0]?.cartonRatioValue, 20);
+    assert.equal(views[0]?.ratio, 20);
+    assert.equal(views[0]?.notes, "Keep dry");
+  });
+
+  it("keeps a gallery image path on the item view", () => {
+    const views = shmpOrderItemViews([
+      {
+        product: {
+          _id: "p4",
+          itemName: "Gallery box",
+          imagePath: [
+            "https://cdn.example/a.jpg",
+            "https://cdn.example/b.jpg",
+          ],
+        },
+        ordered: 1,
+      },
+    ]);
+    assert.deepEqual(views[0]?.imagePath, [
+      "https://cdn.example/a.jpg",
+      "https://cdn.example/b.jpg",
+    ]);
   });
 });

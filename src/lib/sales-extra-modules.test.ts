@@ -26,6 +26,10 @@ describe("sales extra modules", () => {
       ["stores", "dashboard", "approvals", "settings", "dashboard:this-month", "approvals:approve"],
     );
     assert.deepEqual(sanitizeSalesExtraModules(undefined), []);
+    assert.deepEqual(
+      sanitizeSalesExtraModules(["dashboard", "dashboard:vehicle-sharjah"]),
+      ["dashboard", "dashboard:sharjah"],
+    );
   });
 
   it("drops a sub-section when its module is off", () => {

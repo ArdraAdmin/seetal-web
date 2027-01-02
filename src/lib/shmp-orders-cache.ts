@@ -1,3 +1,4 @@
+import type { ShmpOrderCardProduct } from "./shmp-order-card";
 import type { ShmpOrderDispatch, OrderSection } from "./shmp-orders";
 
 /** Fields the orders board renders. Full order documents stay out of the cache. */
@@ -9,9 +10,10 @@ export type OrdersBoardRow = {
   payableAmount?: number | null;
   totalCost?: number | null;
   dispatch?: ShmpOrderDispatch | null;
+  cardProducts?: ShmpOrderCardProduct[];
 };
 
-const STORAGE_KEY = "shmp.orders.board.v1";
+const STORAGE_KEY = "shmp.orders.board.v2";
 
 type StoreLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
@@ -52,6 +54,57 @@ function boardSection(value: unknown): OrderSection | undefined {
   return undefined;
 }
 
+function finiteNumber(value: unknown) {
+  if (value === undefined || value === null || value === "") return null;
+  const next = Number(value);
+  return Number.isFinite(next) ? next : null;
+}
+
+function slimCardProducts(order: {
+  cardProducts?: unknown;
+  productDetails?: unknown;
+}): ShmpOrderCardProduct[] {
+  const source = Array.isArray(order.cardProducts)
+    ? order.cardProducts
+    : Array.isArray(order.productDetails)
+      ? order.productDetails
+      : [];
+  return source.map((entry) => {
+    const line =
+      entry && typeof entry === "object"
+        ? (entry as {
+            itemRef?: unknown;
+            itemName?: unknown;
+            cartonRatioKind?: unknown;
+            cartonRatioValue?: unknown;
+            ratio?: unknown;
+            notes?: unknown;
+            product?: unknown;
+          })
+        : {};
+    const product =
+      line.product && typeof line.product === "object"
+        ? (line.product as typeof line)
+        : line;
+    return {
+      itemRef: text(product.itemRef || line.itemRef),
+      itemName: text(product.itemName || line.itemName),
+      cartonRatioKind: text(product.cartonRatioKind),
+      cartonRatioValue:
+        finiteNumber(product.cartonRatioValue) ?? finiteNumber(line.cartonRatioValue),
+      ratio: finiteNumber(product.ratio) ?? finiteNumber(line.ratio),
+      notes: text(product.notes),
+    };
+  }).filter(
+    (product) =>
+      product.itemRef ||
+      product.itemName ||
+      product.notes ||
+      (product.cartonRatioValue != null && product.cartonRatioValue > 0) ||
+      (product.ratio != null && product.ratio > 0),
+  );
+}
+
 function slimDispatch(dispatch: unknown): ShmpOrderDispatch | null {
   if (!dispatch || typeof dispatch !== "object") return null;
   const row = dispatch as ShmpOrderDispatch;
@@ -75,6 +128,8 @@ export function toOrdersBoardRow(order: unknown): OrdersBoardRow {
           payableAmount?: number | null;
           totalCost?: number | null;
           dispatch?: unknown;
+          cardProducts?: unknown;
+          productDetails?: unknown;
         })
       : {};
   return {
@@ -85,6 +140,7 @@ export function toOrdersBoardRow(order: unknown): OrdersBoardRow {
     payableAmount: row.payableAmount,
     totalCost: row.totalCost,
     dispatch: slimDispatch(row.dispatch),
+    cardProducts: slimCardProducts(row),
   };
 }
 
@@ -93,6 +149,9 @@ function cloneRows(rows: OrdersBoardRow[]): OrdersBoardRow[] {
     ...row,
     store: row.store ? { ...row.store } : row.store,
     dispatch: row.dispatch ? { ...row.dispatch } : row.dispatch,
+    cardProducts: row.cardProducts
+      ? row.cardProducts.map((product) => ({ ...product }))
+      : row.cardProducts,
   }));
 }
 
